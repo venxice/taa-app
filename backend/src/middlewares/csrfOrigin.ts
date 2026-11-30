@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { ApiError } from '../utils/ApiError';
-import { env } from '../config/env';
+import { isTrustedOrigin } from '../utils/origins';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -15,7 +15,7 @@ export function verifyCookieRequestOrigin(req: Request, _res: Response, next: Ne
   if (!origin) return next(ApiError.forbidden('Origin header required for cookie-authenticated requests'));
 
   try {
-    if (new URL(origin).origin !== new URL(env.CLIENT_URL).origin) {
+    if (!isTrustedOrigin(new URL(origin).origin)) {
       return next(ApiError.forbidden('Cross-origin request rejected'));
     }
   } catch {
