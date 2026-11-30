@@ -29,6 +29,35 @@ function runPrisma(args) {
   return result.status === 0;
 }
 
+async function migrationApplied(prisma, name) {
+  try {
+    const rows = await prisma.$queryRawUnsafe(
+      'SELECT finished_at AS finishedAt, rolled_back_at AS rolledBackAt FROM `_prisma_migrations` WHERE migration_name = ?',
+      name
+    );
+    return rows.some((row) => row.finishedAt && !row.rolledBackAt);
+  } catch {
+    return false;
+  }
+}
+
+/** Resolve a migration as applied; another instance may have won the race. */
+async function resolveApplied(prisma, name) {
+  if (runPrisma(['migrate', 'resolve', '--applied', name, '--schema', 'prisma/schema.prisma'])) {
+    return true;
+  }
+  return migrationApplied(prisma, name);
+}
+
+async function safeExecute(prisma, sql, ignoreCodes) {
+  try {
+    await prisma.$executeRawUnsafe(sql);
+  } catch (error) {
+    const code = error?.meta?.code;
+    if (!ignoreCodes.includes(code)) throw error;
+  }
+}
+
 function baselineSchema(sql) {
   const tables = new Map();
   const tablePattern = /CREATE TABLE `([^`]+)` \(([\s\S]*?)\) DEFAULT/g;
@@ -103,7 +132,7 @@ async function main() {
     );
     if (!baselineApplied && databaseTables.size > 0) {
       console.log('Existing database matches the schema baseline; recording baseline migration history.');
-      if (!runPrisma(['migrate', 'resolve', '--applied', baselineName, '--schema', 'prisma/schema.prisma'])) {
+      if (!(await resolveApplied(prisma, baselineName))) {
         console.error('Could not record the baseline migration; pending migrations were not run.');
         return;
       }
@@ -150,18 +179,24 @@ async function main() {
       const columnNames = new Set(columns.map((row) => row.columnName));
 
       if (!columnNames.has('isArchived')) {
-        await prisma.$executeRawUnsafe(
-          `ALTER TABLE \`${announcementTable}\` ADD COLUMN \`isArchived\` BOOLEAN NOT NULL DEFAULT false`
+        await safeExecute(
+          prisma,
+          `ALTER TABLE \`${announcementTable}\` ADD COLUMN \`isArchived\` BOOLEAN NOT NULL DEFAULT false`,
+          ['1060']
         );
       }
       if (!columnNames.has('archivedAt')) {
-        await prisma.$executeRawUnsafe(
-          `ALTER TABLE \`${announcementTable}\` ADD COLUMN \`archivedAt\` DATETIME(3) NULL`
+        await safeExecute(
+          prisma,
+          `ALTER TABLE \`${announcementTable}\` ADD COLUMN \`archivedAt\` DATETIME(3) NULL`,
+          ['1060']
         );
       }
       if (!columnNames.has('archivedById')) {
-        await prisma.$executeRawUnsafe(
-          `ALTER TABLE \`${announcementTable}\` ADD COLUMN \`archivedById\` VARCHAR(191) NULL`
+        await safeExecute(
+          prisma,
+          `ALTER TABLE \`${announcementTable}\` ADD COLUMN \`archivedById\` VARCHAR(191) NULL`,
+          ['1060']
         );
       }
 
@@ -171,8 +206,10 @@ async function main() {
         'Announcement_isArchived_idx'
       );
       if (indexes.length === 0) {
-        await prisma.$executeRawUnsafe(
-          `CREATE INDEX \`Announcement_isArchived_idx\` ON \`${announcementTable}\` (\`isArchived\`)`
+        await safeExecute(
+          prisma,
+          `CREATE INDEX \`Announcement_isArchived_idx\` ON \`${announcementTable}\` (\`isArchived\`)`,
+          ['1061']
         );
       }
 
@@ -182,13 +219,42 @@ async function main() {
         'archivedById'
       );
       if (foreignKeys.length === 0) {
-        await prisma.$executeRawUnsafe(
-          `ALTER TABLE \`${announcementTable}\` ADD CONSTRAINT \`Announcement_archivedById_fkey\` FOREIGN KEY (\`archivedById\`) REFERENCES \`${userTable}\`(\`id\`) ON DELETE SET NULL ON UPDATE CASCADE`
+        await safeExecute(
+          prisma,
+          `ALTER TABLE \`${announcementTable}\` ADD CONSTRAINT \`Announcement_archivedById_fkey\` FOREIGN KEY (\`archivedById\`) REFERENCES \`${userTable}\`(\`id\`) ON DELETE SET NULL ON UPDATE CASCADE`,
+          ['1005', '1061']
         );
       }
 
+      const finalColumns = new Set(
+        (
+          await prisma.$queryRawUnsafe(
+            'SELECT COLUMN_NAME AS columnName FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?',
+            announcementTable
+          )
+        ).map((row) => row.columnName)
+      );
+      const finalIndexes = await prisma.$queryRawUnsafe(
+        'SELECT INDEX_NAME AS indexName FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?',
+        announcementTable,
+        'Announcement_isArchived_idx'
+      );
+      const finalForeignKeys = await prisma.$queryRawUnsafe(
+        'SELECT CONSTRAINT_NAME AS constraintName FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ? AND REFERENCED_TABLE_NAME IS NOT NULL',
+        announcementTable,
+        'archivedById'
+      );
+      const missing = [
+        ...['isArchived', 'archivedAt', 'archivedById'].filter((column) => !finalColumns.has(column)),
+        ...(finalIndexes.length === 0 ? ['Announcement_isArchived_idx'] : []),
+        ...(finalForeignKeys.length === 0 ? ['Announcement_archivedById_fkey'] : []),
+      ];
+      if (missing.length > 0) {
+        throw new Error(`Announcement history reconciliation incomplete: ${missing.join(', ')}`);
+      }
+
       console.log('Recording announcement history migration as applied after reconciliation.');
-      if (!runPrisma(['migrate', 'resolve', '--applied', announcementMigration, '--schema', 'prisma/schema.prisma'])) {
+      if (!(await resolveApplied(prisma, announcementMigration))) {
         console.error('Could not record the announcement history migration; pending migrations were not run.');
         return;
       }
