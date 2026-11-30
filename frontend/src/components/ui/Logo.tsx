@@ -1,46 +1,31 @@
 import Image from 'next/image';
 import { cn } from '@/lib/utils';
 
-/** Teremil logo mark. */
+/**
+ * Teremil logo mark.
+ * `chip` is kept for existing call sites but no longer adds a frame — the logo
+ * is rendered large and clean on its own.
+ */
 export function Logo({
-  size = 40,
+  size = 48,
   className,
-  chip = false,
+  chip: _chip = false,
 }: {
   size?: number;
   className?: string;
   chip?: boolean;
 }) {
-  const img = (
-    <Image
-      src="/logo.png"
-      alt="Teremil Subdivision logo"
-      width={size}
-      height={size}
-      unoptimized
-      priority
-      className="object-contain"
-    />
-  );
-
-  if (!chip) return <span className={cn('inline-block', className)}>{img}</span>;
-
   return (
-    <span
-      className={cn(
-        'inline-flex items-center justify-center rounded-xl bg-white p-1 shadow-sm ring-1 ring-black/5',
-        className
-      )}
-      style={{ width: size, height: size }}
-    >
+    <span className={cn('inline-flex shrink-0 items-center justify-center', className)}>
       <Image
         src="/logo.png"
         alt="Teremil Subdivision logo"
-        width={size - 8}
-        height={size - 8}
+        width={size}
+        height={size}
         unoptimized
         priority
-        className="object-contain"
+        className="h-auto w-auto object-contain"
+        style={{ width: size, height: size }}
       />
     </span>
   );
@@ -48,7 +33,7 @@ export function Logo({
 
 /** Logo + wordmark lockup. */
 export function Brand({
-  size = 40,
+  size = 48,
   chip = false,
   subtitle = 'Teremil Subdivision',
   className,

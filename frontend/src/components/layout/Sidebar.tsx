@@ -30,7 +30,7 @@ export function Sidebar({
           className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-brand-500/45 to-transparent"
         />
         <Link href={ROLE_HOME[role]} className="group flex items-center gap-2.5" aria-label="Go to dashboard">
-          <Logo size={38} chip />
+          <Logo size={52} />
           <div className="leading-tight">
             <p className="font-bold tracking-tight text-slate-900">TAA-App</p>
             <p className="text-[11px] text-slate-400">Teremil Subdivision</p>

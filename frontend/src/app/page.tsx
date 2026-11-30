@@ -57,7 +57,7 @@ export default function HomePage() {
       <nav className="sticky top-0 z-40 border-b border-slate-100 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:h-16 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5">
-            <Logo size={32} chip />
+            <Logo size={44} />
             <div className="leading-tight">
               <p className="text-[15px] font-bold tracking-tight sm:text-base">TAA-App</p>
               <p className="text-[10px] text-slate-400 sm:text-[11px]">Teremil Subdivision</p>
@@ -131,7 +131,7 @@ export default function HomePage() {
             <div className="absolute -inset-3 rounded-[1.75rem] bg-gradient-to-tr from-brand-100/60 to-transparent blur-2xl sm:-inset-4" />
             <div className="relative rounded-2xl border border-slate-100 bg-white p-3 shadow-lift sm:rounded-3xl sm:p-4">
               <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-                <Logo size={34} chip />
+                <Logo size={48} />
                 <div>
                   <p className="text-sm font-semibold">Community Feed</p>
                   <p className="text-[11px] text-slate-400">Teremil Homeowners’ Association</p>
@@ -190,7 +190,7 @@ export default function HomePage() {
       {/* Footer */}
       <footer className="border-t border-slate-100 bg-slate-50 pb-24 sm:pb-10 lg:pb-0">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-3 px-4 py-7 text-center sm:px-6 sm:py-8">
-          <Logo size={36} chip />
+          <Logo size={56} />
           <p className="text-xs text-slate-500 sm:text-sm">
             TAA-App © {new Date().getFullYear()} — Teremil Subdivision Assistance System
           </p>

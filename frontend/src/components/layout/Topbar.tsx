@@ -31,7 +31,7 @@ export function Topbar({
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-slate-200/80 bg-white/90 px-4 backdrop-blur-xl sm:h-16 sm:px-6">
       {/* App brand — mobile/tablet (desktop shows it in the sidebar) */}
       <Link href={ROLE_HOME[role]} className="flex min-w-0 items-center gap-2 lg:hidden" aria-label="Go to dashboard">
-        <Logo size={32} chip />
+        <Logo size={44} />
         <div className="min-w-0 leading-tight">
           <p className="text-sm font-bold tracking-tight text-slate-900">TAA-App</p>
           <p className="text-[10px] text-slate-400">Teremil Subdivision</p>

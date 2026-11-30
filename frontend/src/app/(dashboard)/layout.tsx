@@ -44,7 +44,7 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         <div className="relative">
           <div className="h-14 w-14 rounded-full border-4 border-brand-100 border-t-brand-600 animate-spin" />
           <div className="absolute inset-0 flex items-center justify-center">
-            <Logo size={22} />
+            <Logo size={26} />
           </div>
         </div>
         <p className="text-sm text-slate-500">Loading your dashboard…</p>

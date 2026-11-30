@@ -15,7 +15,7 @@ export default function AuthLayout({
         <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-brand-400/20 blur-2xl" />
 
         <Link href="/" className="relative flex items-center gap-3">
-          <Logo size={48} chip />
+          <Logo size={72} />
           <div className="leading-tight text-white">
             <p className="font-bold tracking-tight">TAA-App</p>
             <p className="text-xs text-brand-100">Teremil Subdivision</p>
@@ -68,7 +68,7 @@ export default function AuthLayout({
           <div className="pointer-events-none absolute -right-16 -top-16 h-52 w-52 rounded-full bg-white/10 blur-2xl" />
           <div className="relative flex items-center justify-between">
             <Link href="/" className="flex items-center gap-2.5">
-              <Logo size={36} chip />
+              <Logo size={52} />
               <div className="leading-tight text-white">
                 <p className="text-[15px] font-bold tracking-tight">TAA-App</p>
                 <p className="text-[11px] text-brand-100">Teremil Subdivision</p>
