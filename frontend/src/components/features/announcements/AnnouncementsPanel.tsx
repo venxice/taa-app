@@ -6,7 +6,8 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { toast } from 'sonner';
 import {
   Megaphone,
-  Trash2,
+  Archive,
+  RotateCcw,
   Pencil,
   Eye,
   EyeOff,
@@ -51,11 +52,14 @@ interface Announcement {
   isPublished: boolean;
   isPinned: boolean;
   imageUrl: string | null;
+  isArchived: boolean;
+  archivedAt?: string | null;
   createdAt: string;
   author?: { firstName: string; lastName: string; role?: string };
+  archivedBy?: { firstName: string; lastName: string } | null;
 }
 
-type Tab = 'feed' | 'drafts';
+type Tab = 'feed' | 'drafts' | 'history';
 
 const EMPTY_FORM = {
   title: '',
@@ -72,8 +76,16 @@ function roleLabel(role?: string) {
   return null;
 }
 
+function archivedLabel(a: Announcement) {
+  if (!a.archivedAt) return null;
+  const name = a.archivedBy ? fullName(a.archivedBy) : 'an administrator';
+  return `Archived ${timeAgo(a.archivedAt)} by ${name}`;
+}
+
 export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean }) {
   const { user } = useAuth();
+  // Officers can view all posts (including drafts) but only admins can write.
+  const canEdit = user?.role === 'admin';
   const [tab, setTab] = useState<Tab>('feed');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -88,8 +100,10 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
   const [imageUploading, setImageUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const [target, setTarget] = useState<Announcement | null>(null);
-  const [deleting, setDeleting] = useState(false);
+  const [archiveTarget, setArchiveTarget] = useState<Announcement | null>(null);
+  const [archiving, setArchiving] = useState(false);
+  const [restoreTarget, setRestoreTarget] = useState<Announcement | null>(null);
+  const [restoring, setRestoring] = useState(false);
 
   // Debounce search typing → query
   useEffect(() => {
@@ -114,7 +128,11 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
 
   const listUrl = useMemo(() => {
     const params = new URLSearchParams({ limit: '100' });
-    params.set('published', canManage && tab === 'drafts' ? 'false' : 'true');
+    if (tab === 'history') {
+      params.set('archived', 'true');
+    } else {
+      params.set('published', canManage && tab === 'drafts' ? 'false' : 'true');
+    }
     params.set('sort', dateSort);
     if (search) params.set('search', search);
     return `/announcements?${params.toString()}`;
@@ -127,13 +145,15 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
   const { data: draftsData, refetch: refetchDrafts } = useApi<{ pagination: { total: number } }>(
     canManage ? '/announcements?published=false&limit=1' : null
   );
+  const { data: historyData, refetch: refetchHistory } = useApi<{ pagination: { total: number } }>(
+    canManage ? '/announcements?archived=true&limit=1' : null
+  );
   const draftsTotal = draftsData?.pagination.total ?? 0;
+  const historyTotal = historyData?.pagination.total ?? 0;
 
   async function refetchAll() {
-    await Promise.all([refetch(), refetchDrafts()]);
+    await Promise.all([refetch(), refetchDrafts(), refetchHistory()]);
   }
-
-  const canDelete = user?.role === 'admin';
   const meName = user ? `${user.firstName} ${user.lastName}` : '';
 
   function openCreate() {
@@ -210,21 +230,39 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
     }
   }
 
-  async function handleDelete() {
-    if (!target) return;
-    setDeleting(true);
+  async function handleArchive() {
+    if (!archiveTarget) return;
+    setArchiving(true);
     try {
-      await del(`/announcements/${target.id}`);
-      toast.success('Announcement deleted');
-      setTarget(null);
+      await del(`/announcements/${archiveTarget.id}`);
+      toast.success('Announcement archived');
+      setArchiveTarget(null);
       await refetchAll();
     } catch (err) {
       toast.error(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
-          'Delete failed'
+          'Archive failed'
       );
     } finally {
-      setDeleting(false);
+      setArchiving(false);
+    }
+  }
+
+  async function handleRestore() {
+    if (!restoreTarget) return;
+    setRestoring(true);
+    try {
+      await post(`/announcements/${restoreTarget.id}/restore`);
+      toast.success('Announcement restored');
+      setRestoreTarget(null);
+      await refetchAll();
+    } catch (err) {
+      toast.error(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          'Restore failed'
+      );
+    } finally {
+      setRestoring(false);
     }
   }
 
@@ -266,6 +304,12 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
       icon={FileText}
       title="No drafts"
       description="Posts you save as drafts will appear here until you publish them."
+    />
+  ) : tab === 'history' ? (
+    <EmptyState
+      icon={Archive}
+      title="No archived announcements"
+      description="Archived posts will stay here so the community history is preserved."
     />
   ) : (
     <EmptyState
@@ -318,8 +362,8 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
         </section>
       )}
 
-      {/* Composer (staff) */}
-      {canManage && (
+      {/* Composer (admins only) */}
+      {canEdit && (
         <button
           onClick={openCreate}
           className="group flex w-full items-center gap-3 rounded-2xl bg-white p-3 text-left shadow-card ring-1 ring-slate-900/5 transition hover:ring-brand-200"
@@ -340,6 +384,7 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
               options={[
                 { label: 'Feed', value: 'feed' },
                 { label: draftsTotal > 0 ? `Drafts · ${draftsTotal}` : 'Drafts', value: 'drafts' },
+                { label: historyTotal > 0 ? `History · ${historyTotal}` : 'History', value: 'history' },
               ]}
               value={tab}
               onChange={setTab}
@@ -394,6 +439,7 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
             const authorName = a.author ? fullName(a.author) : 'HOA Office';
             const role = roleLabel(a.author?.role) ?? (!canManage ? 'HOA Official' : null);
             const showFooter = canManage && tab === 'drafts';
+            const archivedInfo = archivedLabel(a);
 
             return (
               <article
@@ -424,6 +470,11 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
                           <Pin size={11} /> Pinned
                         </span>
                       )}
+                      {archivedInfo && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 font-medium text-slate-600">
+                          <Archive size={11} /> {archivedInfo}
+                        </span>
+                      )}
                     </div>
                   </div>
 
@@ -437,7 +488,7 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
                     >
                       <Eye size={18} />
                     </button>
-                    {canManage && (
+                    {canEdit && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <button
@@ -448,22 +499,30 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent>
-                          <DropdownMenuItem onSelect={() => togglePublish(a)}>
-                            {a.isPublished ? <EyeOff size={16} /> : <Eye size={16} />}
-                            {a.isPublished ? 'Move to drafts' : 'Publish'}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => togglePin(a)}>
-                            <Pin size={16} /> {a.isPinned ? 'Unpin from top' : 'Pin to top'}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => openEdit(a)}>
-                            <Pencil size={16} /> Edit
-                          </DropdownMenuItem>
-                          {canDelete && (
+                          {tab === 'history' ? (
+                            <DropdownMenuItem onSelect={() => setRestoreTarget(a)}>
+                              <RotateCcw size={16} /> Restore
+                            </DropdownMenuItem>
+                          ) : (
                             <>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem danger onSelect={() => setTarget(a)}>
-                                <Trash2 size={16} /> Delete
+                              <DropdownMenuItem onSelect={() => togglePublish(a)}>
+                                {a.isPublished ? <EyeOff size={16} /> : <Eye size={16} />}
+                                {a.isPublished ? 'Move to drafts' : 'Publish'}
                               </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => togglePin(a)}>
+                                <Pin size={16} /> {a.isPinned ? 'Unpin from top' : 'Pin to top'}
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onSelect={() => openEdit(a)}>
+                                <Pencil size={16} /> Edit
+                              </DropdownMenuItem>
+                              {canEdit && (
+                                <>
+                                  <DropdownMenuSeparator />
+                                  <DropdownMenuItem danger onSelect={() => setArchiveTarget(a)}>
+                                    <Archive size={16} /> Archive
+                                  </DropdownMenuItem>
+                                </>
+                              )}
                             </>
                           )}
                         </DropdownMenuContent>
@@ -506,6 +565,22 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
                     </Button>
                   </div>
                 )}
+
+                {/* History quick action */}
+                {tab === 'history' && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2.5 sm:px-5">
+                    <span className="text-xs text-slate-500">{archivedInfo}</span>
+                    {canEdit && (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setRestoreTarget(a)}
+                      >
+                        <RotateCcw size={14} /> Restore
+                      </Button>
+                    )}
+                  </div>
+                )}
               </article>
             );
           })}
@@ -519,7 +594,7 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
         title={viewing?.title ?? 'Announcement'}
         description={
           viewing
-            ? `${viewing.author ? fullName(viewing.author) : 'HOA Office'} · ${timeAgo(viewing.createdAt)}`
+            ? `${viewing.author ? fullName(viewing.author) : 'HOA Office'} · ${timeAgo(viewing.createdAt)}${viewing.archivedAt ? ' · Archived' : ''}`
             : undefined
         }
       >
@@ -667,13 +742,23 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
       )}
 
       <ConfirmDialog
-        open={!!target}
-        onClose={() => setTarget(null)}
-        onConfirm={handleDelete}
-        loading={deleting}
-        title="Delete announcement?"
-        description={`"${target?.title}" will be permanently removed.`}
-        confirmLabel="Delete"
+        open={!!archiveTarget}
+        onClose={() => setArchiveTarget(null)}
+        onConfirm={handleArchive}
+        loading={archiving}
+        title="Archive announcement?"
+        description={`"${archiveTarget?.title}" will be moved to History. It can be restored later.`}
+        confirmLabel="Archive"
+      />
+
+      <ConfirmDialog
+        open={!!restoreTarget}
+        onClose={() => setRestoreTarget(null)}
+        onConfirm={handleRestore}
+        loading={restoring}
+        title="Restore announcement?"
+        description={`"${restoreTarget?.title}" will be returned to its previous feed/draft state.`}
+        confirmLabel="Restore"
       />
     </div>
   );

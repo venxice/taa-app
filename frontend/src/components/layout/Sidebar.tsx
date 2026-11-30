@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { LogOut } from 'lucide-react';
 import { clsx } from 'clsx';
 import type { UserRole } from '@shared/roles';
-import { NAV_BY_ROLE, ROLE_LABEL } from './nav';
+import { NAV_BY_ROLE, ROLE_HOME, ROLE_LABEL } from './nav';
 import { Logo } from '@/components/ui/Logo';
 import { Avatar } from '@/components/ui/Avatar';
 
@@ -29,7 +29,7 @@ export function Sidebar({
           aria-hidden
           className="pointer-events-none absolute inset-x-0 -bottom-px h-px bg-gradient-to-r from-transparent via-brand-500/45 to-transparent"
         />
-        <Link href="/" className="group flex items-center gap-2.5">
+        <Link href={ROLE_HOME[role]} className="group flex items-center gap-2.5" aria-label="Go to dashboard">
           <Logo size={38} chip />
           <div className="leading-tight">
             <p className="font-bold tracking-tight text-slate-900">TAA-App</p>

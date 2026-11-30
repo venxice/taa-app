@@ -160,7 +160,7 @@ export const paymentController = {
   // PUT /api/payments/:id - resident submits/updates proof of payment
   update: async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const isStaff = req.user!.role !== 'resident';
+      const isStaff = req.user!.role === 'admin';
       const payment = await updatePayment(req.params.id, req.user!.userId, isStaff, req.body);
 
       sendSuccess(

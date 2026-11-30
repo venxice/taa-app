@@ -20,28 +20,29 @@ router.use(authenticate);
 router.get('/', announcementController.list);
 router.get('/:id', announcementController.get);
 
-// Create/update: hoa_officer, admin
+// Create/update: admin only (officers have read-only access)
 router.post(
   '/',
-  authorize('hoa_officer', 'admin'),
+  authorize('admin'),
   validate(createAnnouncementSchema),
   announcementController.create
 );
-// Image upload: hoa_officer, admin (multipart, field "image")
+// Image upload: admin only (multipart, field "image")
 router.post(
   '/upload',
-  authorize('hoa_officer', 'admin'),
+  authorize('admin'),
   uploadAnnouncementImage,
   announcementController.uploadImage
 );
 router.put(
   '/:id',
-  authorize('hoa_officer', 'admin'),
+  authorize('admin'),
   validate(updateAnnouncementSchema),
   announcementController.update
 );
 
-// Delete: admin only
-router.delete('/:id', authorize('admin'), announcementController.remove);
+// Archive/restore (soft delete): admin only. Posts remain in the history.
+router.delete('/:id', authorize('admin'), announcementController.archive);
+router.post('/:id/restore', authorize('admin'), announcementController.restore);
 
 export default router;

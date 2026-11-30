@@ -3,9 +3,27 @@
 // ============================================================
 import { z } from 'zod';
 
+// Keep in sync with shared/incidents.ts used by the frontend.
+export const INCIDENT_TYPES = [
+  'Theft',
+  'Noise disturbance',
+  'Fire',
+  'Vandalism',
+  'Physical assault',
+  'Gambling',
+  'Illegal parking',
+  'Garbage / illegal dumping',
+  'Street lighting',
+  'Water interruption',
+  'Road damage',
+  'Other',
+] as const;
+
 export const createIncidentSchema = z.object({
   body: z.object({
-    incidentType: z.string().min(1, 'Incident type is required'),
+    incidentType: z.enum(INCIDENT_TYPES, {
+      errorMap: () => ({ message: 'Choose a valid incident type' }),
+    }),
     title: z.string().min(1, 'Title is required').max(200),
     description: z.string().min(1, 'Description is required').max(5000),
     location: z.string().min(1, 'Location is required'),

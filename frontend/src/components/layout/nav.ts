@@ -30,7 +30,8 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
   ],
   hoa_officer: [
     { label: 'Dashboard', short: 'Home', href: '/hoa/dashboard', icon: LayoutDashboard },
-    { label: 'Users', short: 'Users', href: '/hoa/users', icon: UserCog },
+    // Verification is reached from the dashboard's "Pending verification" card;
+    // officers no longer have a Users tab.
     { label: 'Announcements', short: 'News', href: '/hoa/announcements', icon: Megaphone },
     { label: 'Incidents', short: 'Report', href: '/hoa/incidents', icon: AlertTriangle },
     { label: 'Payments', short: 'Dues', href: '/hoa/payments', icon: CreditCard },

@@ -24,9 +24,10 @@ import { PageHeader } from '@/components/ui/PageHeader';
 import { formatPeso, formatDate } from '@/lib/format';
 import { FilterPills } from '@/components/ui/FilterPills';
 import { useAuth } from '@/contexts/AuthContext';
-import type { FinanceData, FinanceEntryForm, Payment, PaymentReport, ResidentOption } from './payment-types';
+import type { CollectionTrend, FinanceData, FinanceEntryForm, Payment, PaymentReport, ResidentOption } from './payment-types';
 import { downloadCsv, EMPTY_CREATE, getPaymentStatus } from './payment-utils';
 import { ActivityHistorySection, FinanceSummarySection, getHouseholdStatus } from './StaffFinanceSections';
+import { CollectionTrendSection } from './CollectionTrendSection';
 import { PaymentDialogs } from './PaymentDialogs';
 
 export function PaymentsPanel({ canManage = false }: { canManage?: boolean }) {
@@ -36,7 +37,6 @@ export function PaymentsPanel({ canManage = false }: { canManage?: boolean }) {
   const { data: residentsData } = useApi<{ residents: ResidentOption[] }>(canManage ? '/residents?limit=100' : null);
   const { data: financeData, refetch: refetchFinance } = useApi<FinanceData>(canManage ? '/finance' : null);
   const { data: reportData } = useApi<PaymentReport>(canManage ? '/payments/report' : null);
-
   const [createOpen, setCreateOpen] = useState(false);
   const [createForm, setCreateForm] = useState(EMPTY_CREATE);
   const [selectedResidentIds, setSelectedResidentIds] = useState<string[]>([]);
@@ -53,6 +53,10 @@ export function PaymentsPanel({ canManage = false }: { canManage?: boolean }) {
   const [confirmMode, setConfirmMode] = useState<'confirmed' | 'rejected'>('confirmed');
   const [ledgerOpen, setLedgerOpen] = useState(false);
   const [staffTab, setStaffTab] = useState<'dues' | 'finance' | 'activity'>('dues');
+  const [trendYear, setTrendYear] = useState(new Date().getFullYear());
+  const { data: trendData } = useApi<CollectionTrend>(
+    canManage && staffTab === 'finance' ? `/finance/collection-trend?year=${trendYear}` : null
+  );
   const [staffDuesView, setStaffDuesView] = useState<'review' | 'payments' | 'statements'>('review');
   const [paymentSearch, setPaymentSearch] = useState('');
   const [paymentDateOrder, setPaymentDateOrder] = useState<'newest' | 'oldest'>('newest');
@@ -64,7 +68,8 @@ export function PaymentsPanel({ canManage = false }: { canManage?: boolean }) {
   const [residentFilter, setResidentFilter] = useState<'all' | 'to-pay' | 'review' | 'paid'>('all');
   const [ledgerForm, setLedgerForm] = useState<FinanceEntryForm>({ type: 'income', category: '', source: '', description: '', amount: '', entryDate: new Date().toISOString().slice(0, 10) });
 
-  const canReview = canManage;
+  // Officers can verify payments; only admins can create/edit dues and ledger entries.
+  const canReview = user?.role === 'hoa_officer' || isAdmin;
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -293,11 +298,11 @@ export function PaymentsPanel({ canManage = false }: { canManage?: boolean }) {
         title={canManage ? 'Dues' : 'My Payments'}
         description={canManage ? 'Manage household dues and financial records.' : 'Check your dues, payment status, and balance.'}
         action={
-          canManage && staffTab === 'dues' ? (
+          isAdmin && staffTab === 'dues' ? (
             <Button aria-label="Create a due" title="Create a due" className="h-10 w-10 p-0 sm:h-11 sm:w-auto sm:px-4" disabled={financeData?.duesSuspended} onClick={() => { setSelectedResidentIds([]); setResidentSearch(''); setCreateOpen(true); }}>
               <Plus size={17} /> <span className="hidden sm:inline">Create due</span>
             </Button>
-          ) : canManage && staffTab === 'finance' ? (
+          ) : isAdmin && staffTab === 'finance' ? (
             <Button aria-label="Record an income or expense" title="Record an income or expense" className="h-10 w-10 p-0 sm:h-11 sm:w-auto sm:px-4" onClick={() => { setLedgerForm({ ...ledgerForm, category: '' }); setLedgerOpen(true); }}>
               <Plus size={17} /> <span className="hidden sm:inline">Record entry</span>
             </Button>
@@ -317,8 +322,15 @@ export function PaymentsPanel({ canManage = false }: { canManage?: boolean }) {
 
       {canManage && staffTab === 'finance' && financeData && <FinanceSummarySection
         data={financeData}
+        canEdit={isAdmin}
         onToggleDues={toggleDuesSuspension}
         onRecordEntry={() => { setLedgerForm({ ...ledgerForm, category: '' }); setLedgerOpen(true); }}
+      />}
+
+      {canManage && staffTab === 'finance' && <CollectionTrendSection
+        data={trendData}
+        year={trendYear}
+        onYearChange={setTrendYear}
       />}
 
       {canManage && isAdmin && staffTab === 'activity' && financeData && <ActivityHistorySection

@@ -68,7 +68,7 @@ api.interceptors.response.use(
         processQueue(refreshError);
         const publicPaths = ['/', '/login', '/register'];
         if (typeof window !== 'undefined' && !publicPaths.includes(window.location.pathname)) {
-          window.location.assign('/login');
+          window.location.replace('/login');
         }
         return Promise.reject(refreshError);
       } finally {

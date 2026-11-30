@@ -21,10 +21,10 @@ router.get('/report', authorize('hoa_officer', 'admin'), paymentController.repor
 router.get('/', paymentController.list);
 router.get('/:id', paymentController.get);
 
-// Create dues record: hoa_officer, admin
+// Create dues record: admin only (officers have read-only access)
 router.post(
   '/',
-  authorize('hoa_officer', 'admin'),
+  authorize('admin'),
   validate(createPaymentSchema),
   paymentController.create
 );
@@ -32,7 +32,7 @@ router.post(
 // Update (submit proof / staff edits): all authenticated
 router.put('/:id', validate(updatePaymentSchema), paymentController.update);
 
-// Confirm/reject: hoa_officer, admin
+// Confirm/reject: staff verification (officers and admins)
 router.post(
   '/:id/confirm',
   authorize('hoa_officer', 'admin'),

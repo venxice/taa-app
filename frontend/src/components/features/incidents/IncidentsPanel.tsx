@@ -12,6 +12,7 @@ import {
   Eye,
 } from 'lucide-react';
 import { useApi } from '@/lib/useApi';
+import { useAuth } from '@/contexts/AuthContext';
 import { post, put } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
@@ -24,6 +25,7 @@ import { FilterPills } from '@/components/ui/FilterPills';
 import { DateSortMenu } from '@/components/ui/DateSortMenu';
 import { formatDate } from '@/lib/format';
 import { Badge } from '@/components/ui/Badge';
+import { INCIDENT_TYPES } from '@shared/incidents';
 
 interface Incident {
   id: string;
@@ -43,6 +45,11 @@ interface Incident {
 }
 
 const STATUSES = ['pending', 'investigating', 'resolved', 'rejected'] as const;
+
+interface IncidentTypeCount {
+  name: string;
+  count: number;
+}
 
 function IncidentStatus({ status }: { status: string }) {
   const label = status.charAt(0).toUpperCase() + status.slice(1);
@@ -64,6 +71,8 @@ const EMPTY_REPORT = {
 };
 
 export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
+  const { user } = useAuth();
+  const canEdit = user?.role === 'admin';
   const [statusFilter, setStatusFilter] = useState('');
   const [dateSort, setDateSort] = useState<'newest' | 'oldest'>('newest');
   const params = new URLSearchParams({ sort: dateSort });
@@ -72,6 +81,11 @@ export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
     `/incidents?${params.toString()}`,
     [statusFilter, dateSort]
   );
+
+  const { data: typesData, refetch: refetchTypes } = useApi<{ types: IncidentTypeCount[] }>(
+    canManage ? '/incidents/types' : null
+  );
+  const [showClassifications, setShowClassifications] = useState(false);
 
   const [reportOpen, setReportOpen] = useState(false);
   const [reportForm, setReportForm] = useState(EMPTY_REPORT);
@@ -94,7 +108,7 @@ export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
       toast.success('Incident reported');
       setReportOpen(false);
       setReportForm(EMPTY_REPORT);
-      await refetch();
+      await Promise.all([refetch(), refetchTypes()]);
     } catch (err) {
       toast.error(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
@@ -149,9 +163,21 @@ export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
         }
         action={
           <div className="flex items-center gap-2">
+            {canManage && (
+              <Button
+                variant="secondary"
+                onClick={() => setShowClassifications((value) => !value)}
+                aria-label="Show incident classifications"
+                title="Incident classifications"
+                className="h-10 w-10 p-0 sm:h-11 sm:w-auto sm:px-4"
+              >
+                <Inbox size={17} />
+                <span className="hidden sm:inline">Classifications</span>
+              </Button>
+            )}
             <span className="inline-flex sm:hidden"><DateSortMenu value={dateSort} onChange={setDateSort} compact /></span>
             <span className="hidden sm:inline-flex"><DateSortMenu value={dateSort} onChange={setDateSort} /></span>
-            <Button
+            {(!canManage || canEdit) && <Button
               onClick={() => setReportOpen(true)}
               aria-label="Report an incident"
               title="Report an incident"
@@ -159,7 +185,7 @@ export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
             >
               <Plus size={17} />
               <span className="hidden sm:inline">Report incident</span>
-            </Button>
+            </Button>}
           </div>
         }
       />
@@ -173,6 +199,24 @@ export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
             ...STATUSES.map((s) => ({ label: s.charAt(0).toUpperCase() + s.slice(1), value: s as string })),
           ]}
         />
+      )}
+
+      {canManage && showClassifications && (
+        <section className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
+          <div className="border-b border-slate-100 px-4 py-3.5 sm:px-5">
+            <h2 className="text-base font-semibold text-slate-900">Incident classification list</h2>
+            <p className="mt-0.5 text-sm text-slate-500">Types residents can choose when reporting an incident, with the number of reports per type.</p>
+          </div>
+          <div className="grid gap-2 p-4 sm:grid-cols-2 sm:gap-3 sm:p-5">
+            {(typesData?.types ?? []).map((type) => (
+              <div key={type.name} className="flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3.5 py-2.5 ring-1 ring-slate-100">
+                <span className="text-sm font-medium text-slate-800">{type.name}</span>
+                <span className="rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-brand-700 ring-1 ring-brand-100">{type.count}</span>
+              </div>
+            ))}
+            {!typesData && <p className="text-sm text-slate-500">Loading classifications…</p>}
+          </div>
+        </section>
       )}
 
       {loading ? (
@@ -222,7 +266,7 @@ export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
                   >
                     <Eye size={16} />
                   </button>
-                  {canManage && (
+                  {canEdit && (
                     <div className="flex shrink-0 items-center gap-1">
                       <button
                         onClick={() => openStatus(i)}
@@ -359,11 +403,16 @@ export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
         <form onSubmit={handleReport} className="space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField label="Incident Type" required>
-              <Input
+              <Select
                 value={reportForm.incidentType}
                 onChange={(e) => setReportForm({ ...reportForm, incidentType: e.target.value })}
-                placeholder="e.g. Theft, Noise, Fire"
-              />
+                required
+              >
+                <option value="">Choose a type</option>
+                {INCIDENT_TYPES.map((type) => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </Select>
             </FormField>
             <FormField label="Date of Incident" required>
               <Input

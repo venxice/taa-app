@@ -9,8 +9,6 @@ import {
   X,
   Pause,
   UserCheck,
-  UserX,
-  Power,
   Settings2,
   Eye,
   MoreHorizontal,
@@ -29,7 +27,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Modal } from '@/components/ui/Modal';
-import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { FormField } from '@/components/ui/Field';
 import { Input, Textarea, Select } from '@/components/ui/Input';
 import { Avatar } from '@/components/ui/Avatar';
@@ -303,7 +300,7 @@ function UserDetailsBody({ u, showHeader = true }: { u: UserDetails; showHeader?
 }
 
 const ROLES = ['resident', 'hoa_officer', 'admin'] as const;
-const STATUS_OPTIONS = ['', 'pending', 'verified', 'rejected', 'suspended', 'disabled'];
+const STATUS_OPTIONS = ['', 'pending', 'verified', 'rejected', 'suspended'];
 
 // Compact icon button with a portal-rendered tooltip (so table overflow
 // never clips it). Used for the always-available "View" action.
@@ -389,9 +386,6 @@ export function UsersPanel({ isAdmin = false }: { isAdmin?: boolean }) {
   const [roleTarget, setRoleTarget] = useState<UserRow | null>(null);
   const [newRole, setNewRole] = useState<string>('resident');
 
-  const [disableTarget, setDisableTarget] = useState<UserRow | null>(null);
-  const [disabling, setDisabling] = useState(false);
-
   function applySearch(e: React.FormEvent) {
     e.preventDefault();
     setQuery(search.trim());
@@ -454,27 +448,10 @@ export function UsersPanel({ isAdmin = false }: { isAdmin?: boolean }) {
     }
   }
 
-  async function handleDisable() {
-    if (!disableTarget) return;
-    setDisabling(true);
-    try {
-      await post(`/users/${disableTarget.id}/disable`);
-      toast.success('Account disabled — they can no longer sign in');
-      setDisableTarget(null);
-      await refetch();
-    } catch (err) {
-      toast.error(
-        (err as { response?: { data?: { message?: string } } })?.response?.data?.message || 'Disable failed'
-      );
-    } finally {
-      setDisabling(false);
-    }
-  }
-
   async function handleEnable(u: UserRow) {
     try {
       await post(`/users/${u.id}/enable`);
-      toast.success('Account re-enabled');
+      toast.success('Account enabled');
       await refetch();
     } catch (err) {
       toast.error(
@@ -514,15 +491,14 @@ export function UsersPanel({ isAdmin = false }: { isAdmin?: boolean }) {
       items.push({ icon: Check, label: 'Verify account', cls: 'text-brand-600', run: () => openVerify(u, 'verified') });
       items.push({ icon: X, label: 'Reject registration', cls: 'text-red-500', danger: true, run: () => openVerify(u, 'rejected') });
     }
-    if (u.status === 'verified' && !isSelf) {
+    if (u.status === 'verified' && !isSelf && me?.role === 'admin') {
       items.push({ icon: Pause, label: 'Suspend account', cls: 'text-amber-500', run: () => openVerify(u, 'suspended') });
-      if (me?.role === 'admin') items.push({ icon: UserX, label: 'Disable account', cls: 'text-red-500', danger: true, run: () => setDisableTarget(u) });
     }
-    if (u.status === 'suspended' || u.status === 'rejected') {
+    if ((u.status === 'suspended' || u.status === 'disabled') && me?.role === 'admin') {
+      items.push({ icon: UserCheck, label: 'Enable account', cls: 'text-brand-600', run: () => handleEnable(u) });
+    }
+    if (u.status === 'rejected') {
       items.push({ icon: UserCheck, label: 'Reinstate account', cls: 'text-brand-600', run: () => openVerify(u, 'verified') });
-    }
-    if (u.status === 'disabled' && me?.role === 'admin') {
-      items.push({ icon: Power, label: 'Re-enable account', cls: 'text-brand-600', run: () => handleEnable(u) });
     }
     if (me?.role === 'admin') {
       items.push({ icon: Settings2, label: 'Change role', run: () => openRole(u) });
@@ -726,17 +702,6 @@ export function UsersPanel({ isAdmin = false }: { isAdmin?: boolean }) {
           </div>
         </form>
       </Modal>}
-
-      {/* Disable confirm */}
-      <ConfirmDialog
-        open={!!disableTarget}
-        onClose={() => setDisableTarget(null)}
-        onConfirm={handleDisable}
-        loading={disabling}
-        title="Disable this account?"
-        description={`@${disableTarget?.username} will no longer be able to sign in. You can re-enable the account anytime.`}
-        confirmLabel="Disable"
-      />
 
       {/* User details */}
       <Modal

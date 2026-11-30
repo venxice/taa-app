@@ -23,7 +23,7 @@ export const updateUserSchema = z.object({
     email: z.string().email().optional().or(z.literal('')),
     phone: z.string().max(20).optional(),
     role: z.enum(['resident', 'hoa_officer', 'admin']).optional(),
-    status: z.enum(['pending', 'verified', 'rejected', 'suspended', 'disabled']).optional(),
+    status: z.enum(['pending', 'verified', 'rejected', 'suspended']).optional(),
   }),
 });
 

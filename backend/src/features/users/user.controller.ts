@@ -225,6 +225,10 @@ export const userController = {
       if (existing.role === 'admin' && status !== 'verified') {
         throw ApiError.forbidden('Admin accounts cannot be rejected or suspended here');
       }
+      // Officers can verify or reject registrations, but only admins suspend accounts.
+      if (status === 'suspended' && req.user!.role !== 'admin') {
+        throw ApiError.forbidden('Only admins can suspend accounts');
+      }
       const user = await prisma.user.update({
         where: { id },
         data: {
@@ -249,50 +253,31 @@ export const userController = {
     }
   },
 
-  // POST /api/users/:id/disable  — soft-delete: account can no longer sign in
-  disable: async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const { id } = req.params;
-
-      if (id === req.user!.userId) {
-        throw ApiError.badRequest('You cannot disable your own account');
-      }
-
-      const existing = await prisma.user.findUnique({ where: { id } });
-      if (!existing) throw ApiError.notFound('User not found');
-      if (existing.role === 'admin') {
-        throw ApiError.forbidden('Admin accounts cannot be disabled');
-      }
-
-      const user = await prisma.user.update({
-        where: { id },
-        data: { status: 'disabled', tokenVersion: { increment: 1 } },
-        select: userSelect,
-      });
-
-      sendSuccess(res, { user }, 'User account disabled');
-    } catch (error) {
-      next(error);
-    }
-  },
-
-  // POST /api/users/:id/enable  — re-enable a disabled account (restores verified)
+  // POST /api/users/:id/enable — enable a suspended account (restores verified).
+  // Legacy "disabled" accounts are accepted so existing data remains usable.
   enable: async (req: Request, res: Response, next: NextFunction) => {
     try {
       const { id } = req.params;
 
       const existing = await prisma.user.findUnique({ where: { id } });
       if (!existing) throw ApiError.notFound('User not found');
-      if (existing.status !== 'disabled') throw ApiError.conflict('Only disabled accounts can be re-enabled');
-      if (existing.role === 'admin') throw ApiError.forbidden('Admin accounts cannot be re-enabled here');
+      if (!['suspended', 'disabled'].includes(existing.status)) {
+        throw ApiError.conflict('Only suspended accounts can be enabled');
+      }
+      if (existing.role === 'admin') throw ApiError.forbidden('Admin accounts cannot be enabled here');
 
       const user = await prisma.user.update({
         where: { id },
-        data: { status: 'verified', verifiedAt: new Date(), tokenVersion: { increment: 1 } },
+        data: {
+          status: 'verified',
+          rejectionReason: null,
+          verifiedAt: new Date(),
+          tokenVersion: { increment: 1 },
+        },
         select: userSelect,
       });
 
-      sendSuccess(res, { user }, 'User account re-enabled');
+      sendSuccess(res, { user }, 'Account enabled');
     } catch (error) {
       next(error);
     }

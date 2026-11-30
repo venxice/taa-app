@@ -7,6 +7,52 @@ const incomeStreams = ['HO Contributions', 'NU Foods', 'Compound', 'Court', 'Oth
 const expenseCategories = ['Security', 'Maintenance', 'Utilities', 'Other'];
 
 export const financeController = {
+  // GET /api/finance/collection-trend?year=2026 — confirmed collections by month
+  collectionTrend: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const currentYear = new Date().getFullYear();
+      const year = Number.parseInt(String(req.query.year ?? currentYear), 10);
+      const safeYear = Number.isFinite(year) && year >= 2000 && year <= currentYear + 1 ? year : currentYear;
+
+      const start = new Date(Date.UTC(safeYear, 0, 1));
+      const end = new Date(Date.UTC(safeYear + 1, 0, 1));
+
+      const payments = await prisma.payment.findMany({
+        where: {
+          status: 'confirmed',
+          OR: [
+            { paymentDate: { gte: start, lt: end } },
+            { paymentDate: null, createdAt: { gte: start, lt: end } },
+          ],
+        },
+        select: { amount: true, paymentDate: true, createdAt: true },
+      });
+
+      const buckets = Array.from({ length: 12 }, (_, index) => ({
+        month: index + 1,
+        label: new Date(Date.UTC(safeYear, index, 1)).toLocaleString('en-US', {
+          month: 'short',
+          timeZone: 'UTC',
+        }),
+        total: 0,
+        count: 0,
+      }));
+
+      for (const payment of payments) {
+        const date = payment.paymentDate ?? payment.createdAt;
+        const month = date.getUTCMonth();
+        buckets[month].total += Number(payment.amount);
+        buckets[month].count += 1;
+      }
+
+      const total = buckets.reduce((sum, bucket) => sum + bucket.total, 0);
+      const count = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
+      sendSuccess(res, { year: safeYear, months: buckets, total, count });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   list: async (req: Request, res: Response, next: NextFunction) => {
     try {
       const [entries, setting, auditLogs] = await Promise.all([

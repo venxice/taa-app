@@ -19,16 +19,16 @@ router.use(authenticate);
 router.get('/', officialController.list);
 router.get('/:id', officialController.get);
 
-// Manage: hoa_officer, admin
+// Manage: admin only (officers have read-only access)
 router.post(
   '/',
-  authorize('hoa_officer', 'admin'),
+  authorize('admin'),
   validate(createOfficialSchema),
   officialController.create
 );
 router.put(
   '/:id',
-  authorize('hoa_officer', 'admin'),
+  authorize('admin'),
   validate(updateOfficialSchema),
   officialController.update
 );

@@ -30,6 +30,13 @@ export interface FinanceData {
   expenseCategories: string[];
 }
 
+export interface CollectionTrend {
+  year: number;
+  months: { month: number; label: string; total: number; count: number }[];
+  total: number;
+  count: number;
+}
+
 export interface StatementPayment extends Omit<Payment, 'resident' | 'description' | 'proofOfPayment'> {
   description?: string;
   proofOfPayment?: string | null;

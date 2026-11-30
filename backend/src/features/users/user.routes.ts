@@ -27,15 +27,15 @@ router.get(
   userController.get
 );
 
-// Update basic info (staff) / role+status (admin)
+// Basic info and role/status updates: admin only
 router.put(
   '/:id',
-  authorize('hoa_officer', 'admin'),
+  authorize('admin'),
   validate(updateUserSchema),
   userController.update
 );
 
-// Verify/reject/suspend: hoa_officer, admin
+// Verify/reject: hoa_officer, admin (suspend is admin-only in the controller)
 router.post(
   '/:id/verify',
   authorize('hoa_officer', 'admin'),
@@ -43,13 +43,7 @@ router.post(
   userController.verify
 );
 
-// Disable / re-enable accounts: admin only
-router.post(
-  '/:id/disable',
-  authorize('admin'),
-  validate(userIdParamSchema),
-  userController.disable
-);
+// Enable suspended accounts: admin only (suspension is done via /verify)
 router.post(
   '/:id/enable',
   authorize('admin'),

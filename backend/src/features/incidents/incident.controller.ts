@@ -11,6 +11,7 @@ import type {   createIncidentSchema,
   updateIncidentStatusSchema,
  } from "./incident.schema";
 import type { z } from "zod";
+import { INCIDENT_TYPES } from './incident.schema';
 
 type CreateInput = z.input<typeof createIncidentSchema>['body'];
 type UpdateStatusInput = z.input<typeof updateIncidentStatusSchema>['body'];
@@ -34,6 +35,36 @@ const incidentInclude = {
 } satisfies Prisma.IncidentInclude;
 
 export const incidentController = {
+  // GET /api/incidents/types — fixed classification list with report counts
+  types: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const where: Prisma.IncidentWhereInput =
+        req.user!.role === 'resident' ? { reportedById: req.user!.userId } : {};
+
+      const grouped = await prisma.incident.groupBy({
+        by: ['incidentType'],
+        where,
+        _count: { _all: true },
+      });
+
+      const counts = new Map(grouped.map((row) => [row.incidentType, row._count._all]));
+      // Include legacy free-text types still present in the database.
+      const extraTypes = grouped
+        .map((row) => row.incidentType)
+        .filter((type) => !(INCIDENT_TYPES as readonly string[]).includes(type))
+        .sort();
+
+      const types = [...INCIDENT_TYPES, ...extraTypes].map((name) => ({
+        name,
+        count: counts.get(name) ?? 0,
+      }));
+
+      sendSuccess(res, { types });
+    } catch (error) {
+      next(error);
+    }
+  },
+
   // GET /api/incidents?search=&status=&page=&limit=
   // Residents: only their own reports. Officers/admin: all.
   list: async (req: Request, res: Response, next: NextFunction) => {

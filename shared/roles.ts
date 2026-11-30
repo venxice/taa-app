@@ -29,14 +29,14 @@ export const PERMISSIONS = {
 
   // Announcements
   viewAnnouncements: ['resident', 'hoa_officer', 'admin'] as UserRole[],
-  createAnnouncements: ['hoa_officer', 'admin'] as UserRole[],
-  deleteAnnouncements: ['admin'] as UserRole[],
+  createAnnouncements: ['admin'] as UserRole[],
+  archiveAnnouncements: ['admin'] as UserRole[],
 
   // Incidents
   viewIncidents: ['resident', 'hoa_officer', 'admin'] as UserRole[],
   reportIncidents: ['resident', 'hoa_officer', 'admin'] as UserRole[],
-  confirmIncidents: ['hoa_officer', 'admin'] as UserRole[],
-  editIncidents: ['hoa_officer', 'admin'] as UserRole[],
+  confirmIncidents: ['admin'] as UserRole[],
+  editIncidents: ['admin'] as UserRole[],
 
   // Payments
   viewOwnPayments: ['resident'] as UserRole[],
@@ -46,7 +46,7 @@ export const PERMISSIONS = {
 
   // Officials
   viewOfficials: ['resident', 'hoa_officer', 'admin'] as UserRole[],
-  manageOfficials: ['hoa_officer', 'admin'] as UserRole[],
+  manageOfficials: ['admin'] as UserRole[],
   viewOfficialInfo: ['hoa_officer', 'admin'] as UserRole[],
 
   // Users

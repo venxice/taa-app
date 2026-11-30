@@ -16,14 +16,26 @@ type CreateInput = z.input<typeof createOfficialSchema>['body'];
 type UpdateInput = z.input<typeof updateOfficialSchema>['body'];
 
 export const officialController = {
-  // GET /api/officials?active=&search=
+  // GET /api/officials?active=&search=&year=
   list: async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { active, search } = req.query;
+      const { active, search, year } = req.query;
 
       const where: Prisma.OfficialWhereInput = {};
       if (active === 'true') where.isActive = true;
       else if (active === 'false') where.isActive = false;
+
+      // A term belongs to a year if it overlaps that year. Officials without
+      // dates appear in every year's directory.
+      const parsedYear = Number.parseInt(String(year ?? ''), 10);
+      if (Number.isFinite(parsedYear) && parsedYear >= 2000 && parsedYear <= 2100) {
+        const start = new Date(Date.UTC(parsedYear, 0, 1));
+        const end = new Date(Date.UTC(parsedYear + 1, 0, 1));
+        where.AND = [
+          { OR: [{ termFrom: null }, { termFrom: { lt: end } }] },
+          { OR: [{ termTo: null }, { termTo: { gte: start } }] },
+        ];
+      }
 
       if (search) {
         const term = String(search).trim();

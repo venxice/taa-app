@@ -20,6 +20,9 @@ const authorInclude = {
   author: {
     select: { id: true, firstName: true, lastName: true, avatar: true, role: true },
   },
+  archivedBy: {
+    select: { id: true, firstName: true, lastName: true },
+  },
 } satisfies Prisma.AnnouncementInclude;
 
 export const announcementController = {
@@ -27,7 +30,7 @@ export const announcementController = {
   // Residents only see published; officers/admin see all (unless published=false filter)
   list: async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const { search, published, sort, page = '1', limit = '20' } = req.query;
+      const { search, published, archived, sort, page = '1', limit = '20' } = req.query;
       const role = req.user!.role;
       const dateOrder = sort === 'oldest' ? 'asc' : 'desc';
 
@@ -38,8 +41,12 @@ export const announcementController = {
 
       if (role === 'resident') {
         where.isPublished = true;
-      } else if (published === 'true' || published === 'false') {
-        where.isPublished = published === 'true';
+        where.isArchived = false;
+      } else {
+        where.isArchived = archived === 'true';
+        if (published === 'true' || published === 'false') {
+          where.isPublished = published === 'true';
+        }
       }
 
       if (search) {
@@ -84,7 +91,10 @@ export const announcementController = {
       });
       if (!announcement) throw ApiError.notFound('Announcement not found');
 
-      if (req.user!.role === 'resident' && !announcement.isPublished) {
+      if (
+        req.user!.role === 'resident' &&
+        (!announcement.isPublished || announcement.isArchived)
+      ) {
         throw ApiError.forbidden('Announcement not available');
       }
 
@@ -160,17 +170,74 @@ export const announcementController = {
     }
   },
 
-  // DELETE /api/announcements/:id - admin (per PERMISSIONS.deleteAnnouncements)
-  remove: async (req: Request, res: Response, next: NextFunction) => {
+  // DELETE /api/announcements/:id - admin
+  // Soft delete: keeps the announcement in the history for audit/history views.
+  archive: async (req: Request, res: Response, next: NextFunction) => {
     try {
       const existing = await prisma.announcement.findUnique({
         where: { id: req.params.id },
       });
       if (!existing) throw ApiError.notFound('Announcement not found');
+      if (existing.isArchived) throw ApiError.badRequest('Announcement is already archived');
 
-      await prisma.announcement.delete({ where: { id: existing.id } });
-      deleteUploadFile(existing.imageUrl);
-      sendSuccess(res, null, 'Announcement deleted');
+      const [announcement] = await prisma.$transaction([
+        prisma.announcement.update({
+          where: { id: existing.id },
+          data: {
+            isArchived: true,
+            archivedAt: new Date(),
+            archivedById: req.user!.userId,
+          },
+          include: authorInclude,
+        }),
+        prisma.auditLog.create({
+          data: {
+            actorId: req.user!.userId,
+            entity: 'announcement',
+            entityId: existing.id,
+            action: 'announcement_archived',
+            details: `Archived announcement: ${existing.title}`,
+          },
+        }),
+      ]);
+
+      sendSuccess(res, { announcement }, 'Announcement archived');
+    } catch (error) {
+      next(error);
+    }
+  },
+
+  // POST /api/announcements/:id/restore - admin
+  restore: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const existing = await prisma.announcement.findUnique({
+        where: { id: req.params.id },
+      });
+      if (!existing) throw ApiError.notFound('Announcement not found');
+      if (!existing.isArchived) throw ApiError.badRequest('Announcement is not archived');
+
+      const [announcement] = await prisma.$transaction([
+        prisma.announcement.update({
+          where: { id: existing.id },
+          data: {
+            isArchived: false,
+            archivedAt: null,
+            archivedById: null,
+          },
+          include: authorInclude,
+        }),
+        prisma.auditLog.create({
+          data: {
+            actorId: req.user!.userId,
+            entity: 'announcement',
+            entityId: existing.id,
+            action: 'announcement_restored',
+            details: `Restored announcement: ${existing.title}`,
+          },
+        }),
+      ]);
+
+      sendSuccess(res, { announcement }, 'Announcement restored');
     } catch (error) {
       next(error);
     }

@@ -17,6 +17,8 @@ router.use(authenticate);
 
 // View: residents see own reports; staff see all
 router.get('/', incidentController.list);
+// Fixed classification list with counts (must precede /:id)
+router.get('/types', incidentController.types);
 router.get('/:id', incidentController.get);
 
 // Report an incident: any authenticated user
@@ -27,10 +29,10 @@ router.post(
   incidentController.create
 );
 
-// Update status/remarks: hoa_officer, admin
+// Update status/remarks: admin only (officers have read-only access)
 router.put(
   '/:id',
-  authorize('hoa_officer', 'admin'),
+  authorize('admin'),
   validate(updateIncidentStatusSchema),
   incidentController.update
 );

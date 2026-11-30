@@ -11,7 +11,6 @@ import {
   useCallback,
   type ReactNode,
 } from 'react';
-import { useRouter } from 'next/navigation';
 import type { User, LoginPayload, RegisterPayload, ApiResponse } from '@shared/types';
 import { get, post } from '@/lib/api';
 import { getErrorMessage } from '@/lib/errors';
@@ -31,7 +30,6 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
-  const router = useRouter();
 
   const fetchUser = useCallback(async () => {
     try {
@@ -52,6 +50,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   // whether a session exists; it can refresh the access cookie if needed.
   useEffect(() => {
     fetchUser();
+
+    // When the browser restores a page from the back/forward cache, re-check
+    // the session. A logged-out user must not see a cached dashboard.
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void fetchUser();
+    };
+    window.addEventListener('pageshow', handlePageShow);
+    return () => window.removeEventListener('pageshow', handlePageShow);
   }, [fetchUser]);
 
   const login = useCallback(async (payload: LoginPayload): Promise<User> => {
@@ -88,9 +94,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // ignore
     } finally {
       setUser(null);
-      router.push('/login');
+      // Replace the history entry so the Back button cannot return to the dashboard.
+      window.location.replace('/login');
     }
-  }, [router]);
+  }, []);
 
   const refreshUser = useCallback(async () => {
     await fetchUser();

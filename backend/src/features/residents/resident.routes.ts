@@ -21,7 +21,7 @@ router.get('/', authorize('hoa_officer', 'admin'), residentController.list);
 router.get('/:id', residentController.get);
 router.put(
   '/:id',
-  authorize('hoa_officer', 'admin'),
+  authorize('admin'),
   validate(updateResidentSchema),
   residentController.update
 );

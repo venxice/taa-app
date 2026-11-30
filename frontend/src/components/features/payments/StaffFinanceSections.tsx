@@ -8,10 +8,12 @@ import { activityDayLabel, activityTime, getActivityCopy } from './payment-utils
 
 export function FinanceSummarySection({
   data,
+  canEdit = false,
   onToggleDues,
   onRecordEntry,
 }: {
   data: FinanceData;
+  canEdit?: boolean;
   onToggleDues: () => void;
   onRecordEntry: () => void;
 }) {
@@ -24,7 +26,7 @@ export function FinanceSummarySection({
           ['Balance', data.summary.balance],
         ] as const).map(([label, value]) => (
           <div key={label} className={`rounded-2xl bg-white p-3 shadow-card ring-1 ring-slate-900/5 sm:p-4 ${label === 'Balance' ? 'col-span-2 sm:col-span-1' : ''}`}>
-            <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500 sm:text-xs">{label} · placeholders</p>
+            <p className="text-[10px] font-medium uppercase tracking-wide text-slate-500 sm:text-xs">{label}</p>
             <p className="mt-1 break-words text-lg font-bold text-slate-900 sm:text-xl">{formatPeso(value)}</p>
           </div>
         ))}
@@ -34,10 +36,12 @@ export function FinanceSummarySection({
           <p className="text-sm font-semibold text-slate-900">Dues collection</p>
           <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${data.duesSuspended ? 'text-slate-500' : 'text-brand-700'}`}><span className={`h-1.5 w-1.5 rounded-full ${data.duesSuspended ? 'bg-slate-400' : 'bg-brand-500'}`} />{data.duesSuspended ? 'Suspended' : 'Active'}</span>
         </div>
-        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
-          <Button size="sm" className="w-full" variant="secondary" onClick={onToggleDues}>{data.duesSuspended ? 'Resume dues' : 'Suspend dues'}</Button>
-          <Button size="sm" className="w-full" variant="secondary" onClick={onRecordEntry}><Wallet size={14} /> Record entry</Button>
-        </div>
+        {canEdit && (
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+            <Button size="sm" className="w-full" variant="secondary" onClick={onToggleDues}>{data.duesSuspended ? 'Resume dues' : 'Suspend dues'}</Button>
+            <Button size="sm" className="w-full" variant="secondary" onClick={onRecordEntry}><Wallet size={14} /> Record entry</Button>
+          </div>
+        )}
       </div>
       {data.entries.length > 0 && <div className="overflow-hidden rounded-2xl bg-white shadow-card ring-1 ring-slate-900/5">
         <div className="border-b border-slate-100 px-4 py-3 font-semibold text-slate-900">Income and expense ledger</div>
