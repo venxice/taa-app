@@ -42,6 +42,7 @@ router.put(
 );
 
 // Archive/restore (soft delete): admin only. Posts remain in the history.
+router.delete('/:id/permanent', authorize('admin'), announcementController.permanentDelete);
 router.delete('/:id', authorize('admin'), announcementController.archive);
 router.post('/:id/restore', authorize('admin'), announcementController.restore);
 

@@ -21,6 +21,7 @@ import {
   Pin,
   FileText,
   Send,
+  Trash2,
 } from 'lucide-react';
 import { useApi } from '@/lib/useApi';
 import { post, put, del, uploadFile } from '@/lib/api';
@@ -104,6 +105,8 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
   const [archiving, setArchiving] = useState(false);
   const [restoreTarget, setRestoreTarget] = useState<Announcement | null>(null);
   const [restoring, setRestoring] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Announcement | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Debounce search typing → query
   useEffect(() => {
@@ -263,6 +266,24 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
       );
     } finally {
       setRestoring(false);
+    }
+  }
+
+  async function handlePermanentDelete() {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await del(`/announcements/${deleteTarget.id}/permanent`);
+      toast.success('Announcement permanently deleted');
+      setDeleteTarget(null);
+      await refetchAll();
+    } catch (err) {
+      toast.error(
+        (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||
+          'Delete failed'
+      );
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -500,9 +521,15 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
                         </DropdownMenuTrigger>
                         <DropdownMenuContent>
                           {tab === 'history' ? (
-                            <DropdownMenuItem onSelect={() => setRestoreTarget(a)}>
-                              <RotateCcw size={16} /> Restore
-                            </DropdownMenuItem>
+                            <>
+                              <DropdownMenuItem onSelect={() => setRestoreTarget(a)}>
+                                <RotateCcw size={16} /> Restore
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem danger onSelect={() => setDeleteTarget(a)}>
+                                <Trash2 size={16} /> Delete permanently
+                              </DropdownMenuItem>
+                            </>
                           ) : (
                             <>
                               <DropdownMenuItem onSelect={() => togglePublish(a)}>
@@ -571,13 +598,22 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2.5 sm:px-5">
                     <span className="text-xs text-slate-500">{archivedInfo}</span>
                     {canEdit && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setRestoreTarget(a)}
-                      >
-                        <RotateCcw size={14} /> Restore
-                      </Button>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => setRestoreTarget(a)}
+                        >
+                          <RotateCcw size={14} /> Restore
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="danger"
+                          onClick={() => setDeleteTarget(a)}
+                        >
+                          <Trash2 size={14} /> Delete
+                        </Button>
+                      </div>
                     )}
                   </div>
                 )}
@@ -759,6 +795,17 @@ export function AnnouncementsPanel({ canManage = false }: { canManage?: boolean 
         title="Restore announcement?"
         description={`"${restoreTarget?.title}" will be returned to its previous feed/draft state.`}
         confirmLabel="Restore"
+      />
+
+      <ConfirmDialog
+        open={!!deleteTarget}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handlePermanentDelete}
+        loading={deleting}
+        title="Permanently delete announcement?"
+        description={`"${deleteTarget?.title}" will be permanently removed from history. This action cannot be undone.`}
+        confirmLabel="Delete permanently"
+        tone="danger"
       />
     </div>
   );

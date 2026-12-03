@@ -242,4 +242,35 @@ export const announcementController = {
       next(error);
     }
   },
+
+  // DELETE /api/announcements/:id/permanent - admin
+  // Permanently removes an archived announcement from history.
+  permanentDelete: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const existing = await prisma.announcement.findUnique({
+        where: { id: req.params.id },
+      });
+      if (!existing) throw ApiError.notFound('Announcement not found');
+      if (!existing.isArchived) {
+        throw ApiError.badRequest('Only archived announcements can be permanently deleted');
+      }
+
+      await prisma.$transaction([
+        prisma.auditLog.create({
+          data: {
+            actorId: req.user!.userId,
+            entity: 'announcement',
+            entityId: existing.id,
+            action: 'announcement_deleted_permanently',
+            details: `Permanently deleted announcement: ${existing.title}`,
+          },
+        }),
+        prisma.announcement.delete({ where: { id: existing.id } }),
+      ]);
+
+      sendSuccess(res, null, 'Announcement permanently deleted');
+    } catch (error) {
+      next(error);
+    }
+  },
 };

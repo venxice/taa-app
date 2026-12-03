@@ -12,6 +12,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { formatDate, formatPeso, fullName, timeAgo } from '@/lib/format';
 import { useApi } from '@/lib/useApi';
 import type { UserRole } from '@shared/roles';
+import { ResidentDashboardCharts, StaffDashboardCharts, type DashboardChartsData } from './DashboardCharts';
 
 interface DashboardStats {
   announcements?: number;
@@ -23,6 +24,7 @@ interface DashboardStats {
   activeOfficials?: number;
   totalResidents?: number;
   totalCollected?: number;
+  charts?: DashboardChartsData;
 }
 
 interface Announcement {
@@ -248,6 +250,22 @@ export function DashboardOverview({ role }: { role: UserRole }) {
           ].map(({ label, count, detail, icon: Icon, href }) => <Link href={href} key={label} className="flex items-center gap-3 px-4 py-3.5 transition hover:bg-brand-50/30 sm:px-5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-700"><Icon size={17} /></span><span className="min-w-0 flex-1"><span className="block text-xs font-semibold text-slate-800">{label}</span><span className="mt-0.5 block truncate text-[11px] text-slate-500">{detail}</span></span><span className={`min-w-8 rounded-full px-2 py-1 text-center text-xs font-semibold ${count ? 'bg-brand-100 text-brand-800' : 'bg-slate-100 text-slate-500'}`}>{count}</span></Link>)}</div>
         </section>}
       </div>
+
+      <section aria-label="Dashboard charts" className="space-y-3">
+        <div>
+          <h2 className="text-base font-semibold tracking-tight text-slate-900">Insights at a glance</h2>
+          <p className="text-xs text-slate-500">
+            {role === 'resident'
+              ? 'Visual summary of your dues and incident reports.'
+              : 'Visual summary of collections, payments, and incident reports.'}
+          </p>
+        </div>
+        {role === 'resident' ? (
+          <ResidentDashboardCharts charts={stats?.charts} />
+        ) : (
+          <StaffDashboardCharts charts={stats?.charts} />
+        )}
+      </section>
 
     </div>
   );
