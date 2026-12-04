@@ -60,6 +60,7 @@ function IncidentStatus({ status }: { status: string }) {
 
 const EMPTY_REPORT = {
   incidentType: '',
+  otherIncidentType: '',
   title: '',
   description: '',
   location: '',
@@ -98,13 +99,21 @@ export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
 
   async function handleReport(e: React.FormEvent) {
     e.preventDefault();
-    if (!reportForm.title || !reportForm.incidentType || !reportForm.description || !reportForm.location) {
+    const incidentType =
+      reportForm.incidentType === 'Other'
+        ? reportForm.otherIncidentType.trim()
+        : reportForm.incidentType.trim();
+    if (!reportForm.title || !incidentType || !reportForm.description || !reportForm.location) {
       toast.error('Please fill in all required fields');
+      return;
+    }
+    if (reportForm.incidentType === 'Other' && !reportForm.otherIncidentType.trim()) {
+      toast.error('Please specify the incident type');
       return;
     }
     setSaving(true);
     try {
-      await post('/incidents', reportForm);
+      await post('/incidents', { ...reportForm, incidentType, otherIncidentType: undefined });
       toast.success('Incident reported');
       setReportOpen(false);
       setReportForm(EMPTY_REPORT);
@@ -405,7 +414,13 @@ export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
             <FormField label="Incident Type" required>
               <Select
                 value={reportForm.incidentType}
-                onChange={(e) => setReportForm({ ...reportForm, incidentType: e.target.value })}
+                onChange={(e) =>
+                  setReportForm({
+                    ...reportForm,
+                    incidentType: e.target.value,
+                    otherIncidentType: e.target.value === 'Other' ? reportForm.otherIncidentType : '',
+                  })
+                }
                 required
               >
                 <option value="">Choose a type</option>
@@ -422,6 +437,17 @@ export function IncidentsPanel({ canManage = false }: { canManage?: boolean }) {
               />
             </FormField>
           </div>
+          {reportForm.incidentType === 'Other' && (
+            <FormField label="Specify Incident Type" required hint="Describe the incident type not listed above.">
+              <Input
+                value={reportForm.otherIncidentType}
+                onChange={(e) => setReportForm({ ...reportForm, otherIncidentType: e.target.value })}
+                placeholder="Enter incident type"
+                maxLength={100}
+                required
+              />
+            </FormField>
+          )}
           <FormField label="Title" required>
             <Input
               value={reportForm.title}

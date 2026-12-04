@@ -21,9 +21,7 @@ export const INCIDENT_TYPES = [
 
 export const createIncidentSchema = z.object({
   body: z.object({
-    incidentType: z.enum(INCIDENT_TYPES, {
-      errorMap: () => ({ message: 'Choose a valid incident type' }),
-    }),
+    incidentType: z.string().trim().min(1, 'Incident type is required').max(100, 'Incident type is too long'),
     title: z.string().min(1, 'Title is required').max(200),
     description: z.string().min(1, 'Description is required').max(5000),
     location: z.string().min(1, 'Location is required'),
