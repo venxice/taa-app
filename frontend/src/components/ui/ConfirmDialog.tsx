@@ -15,6 +15,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancel',
   loading = false,
   tone = 'danger',
+  compact = false,
   children,
 }: {
   open: boolean;
@@ -26,10 +27,11 @@ export function ConfirmDialog({
   cancelLabel?: string;
   loading?: boolean;
   tone?: 'danger' | 'brand';
+  compact?: boolean;
   children?: ReactNode;
 }) {
   return (
-    <Modal open={open} onClose={onClose} title={title}>
+    <Modal open={open} onClose={onClose} title={title} size={compact ? 'compact' : 'default'}>
       <div className="flex h-full flex-col justify-center">
         <div className="flex gap-4">
           <div

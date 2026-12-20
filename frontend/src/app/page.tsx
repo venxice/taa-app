@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ArrowRight,
   Bell,
@@ -126,33 +127,77 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Preview feed card */}
-          <div className="relative mx-auto w-full max-w-sm animate-scale-in sm:max-w-md">
-            <div className="absolute -inset-3 rounded-[1.75rem] bg-gradient-to-tr from-brand-100/60 to-transparent blur-2xl sm:-inset-4" />
-            <div className="relative rounded-2xl border border-slate-100 bg-white p-3 shadow-lift sm:rounded-3xl sm:p-4">
-              <div className="flex items-center gap-3 border-b border-slate-100 pb-3">
-                <Logo size={48} />
-                <div>
-                  <p className="text-sm font-semibold">Community Feed</p>
-                  <p className="text-[11px] text-slate-400">Teremil Homeowners’ Association</p>
-                </div>
+          {/* Real subdivision entrance */}
+          <div className="relative mx-auto w-full max-w-sm animate-scale-in sm:max-w-md lg:max-w-none">
+            <div className="absolute -inset-3 rounded-[2rem] bg-gradient-to-tr from-brand-200/70 via-brand-50 to-transparent blur-2xl sm:-inset-5" />
+            <div className="relative aspect-[16/11] overflow-hidden rounded-[1.5rem] bg-slate-200 shadow-lift ring-1 ring-slate-900/10 sm:rounded-[2rem]">
+              <Image
+                src="/community/teremil-gate.webp"
+                alt="Entrance gate to Teremil Subdivision"
+                fill
+                priority
+                unoptimized
+                sizes="(max-width: 640px) 92vw, (max-width: 1024px) 70vw, 48vw"
+                className="object-cover object-center"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-950/5 to-transparent" />
+              <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-4 sm:p-5">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-slate-950/30 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-white backdrop-blur-md sm:text-xs">
+                  <span className="h-1.5 w-1.5 rounded-full bg-brand-300" /> Teremil, Antipolo
+                </span>
+                <span className="rounded-full bg-white/90 p-1.5 shadow-sm"><Logo size={28} /></span>
               </div>
-              <div className="space-y-2.5 pt-3 sm:space-y-3">
-                {[
-                  { t: 'Water interruption notice', d: 'Scheduled maintenance on Saturday, 8AM–12NN.' },
-                  { t: 'Monthly dues reminder', d: 'Payments for this month are now open.' },
-                  { t: 'Street light repaired', d: 'Report from Block 3 has been resolved.' },
-                ].map((item) => (
-                  <div
-                    key={item.t}
-                    className="rounded-xl border border-slate-100 p-2.5 transition hover:bg-slate-50 sm:rounded-2xl sm:p-3"
-                  >
-                    <p className="text-sm font-medium">{item.t}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-slate-500">{item.d}</p>
-                  </div>
-                ))}
+              <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-6">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-brand-100 sm:text-xs">Welcome to the neighborhood</p>
+                <p className="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">Teremil Subdivision</p>
+                <p className="mt-1 max-w-sm text-xs leading-relaxed text-white/80 sm:text-sm">A community portal for the place we call home.</p>
               </div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Community photos */}
+      <section className="border-y border-slate-100 bg-slate-50/70">
+        <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
+          <div className="mb-5 flex flex-col gap-2 sm:mb-7 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-700">Our neighborhood</p>
+              <h2 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">A closer look at Teremil</h2>
+            </div>
+            <p className="max-w-md text-sm leading-relaxed text-slate-500">From the tree-lined streets to the shared spaces, this is the community behind the portal.</p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 sm:gap-5">
+            <article className="group relative aspect-[4/3] overflow-hidden rounded-2xl bg-slate-200 shadow-card ring-1 ring-slate-900/5 sm:rounded-3xl">
+              <Image
+                src="/community/teremil-street.webp"
+                alt="A tree-lined residential street inside Teremil Subdivision"
+                fill
+                unoptimized
+                sizes="(max-width: 640px) 92vw, 50vw"
+                className="object-cover transition duration-500 group-hover:scale-[1.03]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-5">
+                <h3 className="text-base font-semibold sm:text-lg">The neighborhood</h3>
+                <p className="mt-1 text-xs text-white/80 sm:text-sm">The streets and homes of Teremil Subdivision</p>
+              </div>
+            </article>
+            <article className="group relative aspect-[4/3] overflow-hidden rounded-2xl bg-slate-200 shadow-card ring-1 ring-slate-900/5 sm:rounded-3xl">
+              <Image
+                src="/community/teremil-court.webp"
+                alt="Covered court at Teremil Subdivision"
+                fill
+                unoptimized
+                sizes="(max-width: 640px) 92vw, 50vw"
+                className="object-cover object-center transition duration-500 group-hover:scale-[1.03]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-4 text-white sm:p-5">
+                <h3 className="text-base font-semibold sm:text-lg">A shared community space</h3>
+                <p className="mt-1 text-xs text-white/80 sm:text-sm">The Teremil Subdivision covered court</p>
+              </div>
+            </article>
           </div>
         </div>
       </section>

@@ -3,6 +3,7 @@
 import { useEffect, type ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
+import { toast } from 'sonner';
 import { Sidebar } from '@/components/layout/Sidebar';
 import { Topbar } from '@/components/layout/Topbar';
 import { BottomNav } from '@/components/layout/BottomNav';
@@ -22,6 +23,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const pathRole = roleFromPath(pathname);
+
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not sign out. Please try again.');
+    }
+  };
 
   useEffect(() => {
     if (loading) return;
@@ -58,12 +67,12 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen bg-slate-50">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 border-r border-slate-200/80 shadow-[14px_0_40px_-34px_rgba(15,23,42,0.55)] lg:block">
-        <Sidebar role={user.role} name={fullName} onLogout={logout} />
+        <Sidebar role={user.role} name={fullName} onLogout={handleLogout} />
       </aside>
 
       {/* Main */}
       <div className="lg:pl-64">
-        <Topbar role={user.role} name={fullName} onLogout={logout} />
+        <Topbar role={user.role} name={fullName} onLogout={handleLogout} />
         <main className="mx-auto w-full max-w-7xl px-4 pt-5 pb-28 sm:px-6 sm:pt-7 lg:pb-10 xl:px-8">
           {children}
         </main>

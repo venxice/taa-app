@@ -3,15 +3,10 @@ import { env } from '../config/env';
 /**
  * Trusted browser origins for cookie-authenticated requests.
  *
- * Vercel serves the same app through several aliases and per-deployment URLs,
- * so a single CLIENT_URL is not enough. Preview URLs are allowed only for the
- * known project names.
+ * Vercel serves the same app through several aliases and preview URLs. Keep
+ * previews explicit in CLIENT_URLS instead of trusting every matching
+ * `vercel.app` hostname.
  */
-const VERCEL_ORIGIN_PATTERNS = [
-  /^https:\/\/taa-app(?:-[a-z0-9-]+)?\.vercel\.app$/,
-  /^https:\/\/teremil-subdivision(?:-[a-z0-9-]+)?\.vercel\.app$/,
-];
-
 function splitOrigins(value: string): string[] {
   return value
     .split(',')
@@ -31,10 +26,7 @@ export function trustedOrigins(): string[] {
 
 export function isTrustedOrigin(origin: string): boolean {
   const normalized = origin.trim().replace(/\/$/, '');
-  return (
-    trustedOrigins().includes(normalized) ||
-    VERCEL_ORIGIN_PATTERNS.some((pattern) => pattern.test(normalized))
-  );
+  return trustedOrigins().includes(normalized);
 }
 
 /** CORS callback that reflects only trusted browser origins. */

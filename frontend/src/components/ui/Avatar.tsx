@@ -1,3 +1,5 @@
+'use client';
+
 import { cn } from '@/lib/utils';
 import { UserRound } from 'lucide-react';
 
@@ -37,26 +39,39 @@ function colorFor(seed: string) {
 
 export function Avatar({
   name,
+  src,
   size = 'md',
   className,
 }: {
   name?: string | null;
+  src?: string | null;
   size?: keyof typeof SIZES;
   className?: string;
 }) {
   const hasName = Boolean(name?.trim());
+  const showImage = Boolean(src);
 
   return (
     <span
       className={cn(
-        'inline-flex items-center justify-center rounded-full font-semibold ring-2 ring-white shrink-0',
+        'relative inline-flex items-center justify-center overflow-hidden rounded-full font-semibold ring-2 ring-white shrink-0',
         SIZES[size],
-        colorFor(name?.trim() || 'TAA'),
+        !showImage && colorFor(name?.trim() || 'TAA'),
         className
       )}
       aria-hidden="true"
     >
-      {hasName ? initialsOf(name) : <UserRound size={ICON_SIZES[size]} strokeWidth={1.8} />}
+      {showImage ? (
+        <img
+          src={src!}
+          alt=""
+          className="h-full w-full object-cover"
+        />
+      ) : hasName ? (
+        initialsOf(name)
+      ) : (
+        <UserRound size={ICON_SIZES[size]} strokeWidth={1.8} />
+      )}
     </span>
   );
 }

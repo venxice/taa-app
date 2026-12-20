@@ -5,6 +5,7 @@ import { Request, Response, NextFunction } from 'express';
 import { Prisma } from '@prisma/client';
 
 import { prisma } from '../../config/prisma';
+import { deleteUploadFile, normalizeOfficialImage } from '../../config/upload';
 import { ApiError } from '../../utils/ApiError';
 import { sendSuccess } from '../../utils/response';
 import type {   createOfficialSchema,
@@ -73,6 +74,17 @@ export const officialController = {
     }
   },
 
+  // POST /api/officials/upload - hoa_officer, admin (multipart, field "image")
+  uploadImage: async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      if (!req.file) throw ApiError.badRequest('Image file is required');
+      const url = await normalizeOfficialImage(req.file);
+      sendSuccess(res, { url }, 'Image uploaded', 201);
+    } catch (error) {
+      next(error);
+    }
+  },
+
   // POST /api/officials - hoa_officer, admin
   create: async (req: Request, res: Response, next: NextFunction) => {
     try {
@@ -92,6 +104,7 @@ export const officialController = {
           contactNumber: body.contactNumber || '',
           email: body.email || '',
           address: body.address || '',
+          avatar: body.avatar || '',
           createdById: req.user!.userId,
         },
       });
@@ -129,6 +142,13 @@ export const officialController = {
       }
       if (body.termTo !== undefined) {
         data.termTo = body.termTo ? new Date(body.termTo) : null;
+      }
+      if (body.avatar !== undefined) {
+        const nextAvatar = body.avatar || '';
+        data.avatar = nextAvatar;
+        if (existing.avatar && existing.avatar !== nextAvatar) {
+          deleteUploadFile(existing.avatar);
+        }
       }
 
       const official = await prisma.official.update({

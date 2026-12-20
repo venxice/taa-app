@@ -171,7 +171,12 @@ function ChangePasswordCard() {
       });
       toast.success('Password changed. Please sign in again.');
       setPw({ current: '', next: '', confirm: '' });
-      await logout();
+      try {
+        await logout();
+      } catch {
+        // Changing the password already revokes the old token server-side.
+        toast.error('Password changed, but sign out did not finish. Please sign in again.');
+      }
     } catch (err) {
       toast.error(
         (err as { response?: { data?: { message?: string } } })?.response?.data?.message ||

@@ -10,6 +10,8 @@ import { env } from './env';
 /** All announcement photos are cropped to this size so the feed stays uniform. */
 export const ANNOUNCEMENT_IMAGE_WIDTH = 1200;
 export const ANNOUNCEMENT_IMAGE_HEIGHT = 675;
+/** Official profile photos are cropped to a square for consistent directory cards. */
+export const OFFICIAL_IMAGE_SIZE = 512;
 
 const MIME_EXT: Record<string, string> = {
   'image/jpeg': '.jpg',
@@ -21,6 +23,15 @@ const MIME_EXT: Record<string, string> = {
 const ALLOWED_TYPES = new Set(Object.keys(MIME_EXT));
 
 export const announcementUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: env.MAX_FILE_SIZE, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_TYPES.has(file.mimetype)) cb(null, true);
+    else cb(new Error('Only JPG, PNG, WEBP or GIF images are allowed'));
+  },
+});
+
+export const officialUpload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: env.MAX_FILE_SIZE, files: 1 },
   fileFilter: (_req, file, cb) => {
@@ -46,6 +57,26 @@ export async function normalizeAnnouncementImage(file: Express.Multer.File) {
 
   const blob = await put(
     `announcements/${Date.now()}-${crypto.randomBytes(6).toString('hex')}.jpg`,
+    image,
+    { access: 'public', contentType: 'image/jpeg' }
+  );
+  return blob.url;
+}
+
+/** Crop/compress an official photo to a square JPEG, then store it in Vercel Blob. */
+export async function normalizeOfficialImage(file: Express.Multer.File) {
+  const image = await sharp(file.buffer)
+    .rotate()
+    .resize(OFFICIAL_IMAGE_SIZE, OFFICIAL_IMAGE_SIZE, {
+      fit: 'cover',
+      position: 'centre',
+    })
+    .flatten({ background: '#ffffff' })
+    .jpeg({ quality: 84, mozjpeg: true })
+    .toBuffer();
+
+  const blob = await put(
+    `officials/${Date.now()}-${crypto.randomBytes(6).toString('hex')}.jpg`,
     image,
     { access: 'public', contentType: 'image/jpeg' }
   );

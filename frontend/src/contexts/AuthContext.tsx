@@ -9,6 +9,7 @@ import {
   useEffect,
   useState,
   useCallback,
+  useRef,
   type ReactNode,
 } from 'react';
 import type { User, LoginPayload, RegisterPayload, ApiResponse } from '@shared/types';
@@ -30,19 +31,26 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const authCheckId = useRef(0);
 
   const fetchUser = useCallback(async () => {
+    const checkId = ++authCheckId.current;
     try {
       const res = await get<{ user: User }>('/auth/me');
+      if (checkId !== authCheckId.current) return;
       if (res.success && res.data) {
         setUser(res.data.user);
       } else {
         setUser(null);
       }
     } catch {
+      if (checkId !== authCheckId.current) return;
       setUser(null);
     } finally {
-      setLoading(false);
+      if (checkId === authCheckId.current) {
+        setLoading(false);
+        document.documentElement.style.visibility = '';
+      }
     }
   }, []);
 
@@ -54,10 +62,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // When the browser restores a page from the back/forward cache, re-check
     // the session. A logged-out user must not see a cached dashboard.
     const handlePageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) void fetchUser();
+      if (!event.persisted) return;
+      // Hide any DOM and React state restored from the browser snapshot until
+      // the server confirms that this session is still valid.
+      document.documentElement.style.visibility = 'hidden';
+      authCheckId.current += 1;
+      setUser(null);
+      setLoading(true);
+      void fetchUser();
+    };
+    const handlePageHide = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      document.documentElement.style.visibility = 'hidden';
+      authCheckId.current += 1;
+      setUser(null);
+      setLoading(true);
     };
     window.addEventListener('pageshow', handlePageShow);
-    return () => window.removeEventListener('pageshow', handlePageShow);
+    window.addEventListener('pagehide', handlePageHide);
+    return () => {
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('pagehide', handlePageHide);
+    };
   }, [fetchUser]);
 
   const login = useCallback(async (payload: LoginPayload): Promise<User> => {
@@ -89,13 +115,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(async () => {
     try {
-      await post('/auth/logout');
-    } catch {
-      // ignore
-    } finally {
+      const res = await post('/auth/logout');
+      if (!res.success) throw new Error(res.message || 'Sign out failed');
+      // Invalidate in-flight /auth/me requests before changing auth state.
+      authCheckId.current += 1;
       setUser(null);
+      setLoading(true);
       // Replace the history entry so the Back button cannot return to the dashboard.
       window.location.replace('/login');
+    } catch (err) {
+      throw new Error(getErrorMessage(err, 'Could not sign out. Please try again.'));
     }
   }, []);
 

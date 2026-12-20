@@ -8,7 +8,13 @@ import { prisma } from '../../config/prisma';
 import { ApiError } from '../../utils/ApiError';
 import { sendSuccess, sendError } from '../../utils/response';
 import { hashPassword, comparePassword } from '../../utils/password';
-import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../utils/jwt';
+import {
+  signAccessToken,
+  signRefreshToken,
+  verifyAccessToken,
+  verifyRefreshToken,
+  type JwtPayload,
+} from '../../utils/jwt';
 import type { RegisterInput, LoginInput, ChangePasswordInput } from './auth.schema';
 import { env } from '../../config/env';
 
@@ -208,19 +214,43 @@ export async function refresh(req: Request, res: Response, next: NextFunction) {
 }
 
 // POST /api/auth/logout
-export async function logout(req: Request, res: Response) {
-  const token = req.cookies?.[REFRESH_COOKIE];
-  if (token) {
+export async function logout(req: Request, res: Response, next: NextFunction) {
+  let payload: JwtPayload | undefined;
+  const refreshToken = req.cookies?.[REFRESH_COOKIE];
+  const accessToken = req.cookies?.[ACCESS_COOKIE];
+
+  if (refreshToken) {
     try {
-      const payload = verifyRefreshToken(token);
+      payload = verifyRefreshToken(refreshToken);
+    } catch {
+      // An expired/invalid refresh token can still be accompanied by a valid
+      // access token, so try that before clearing the browser session.
+    }
+  }
+
+  if (!payload && accessToken) {
+    try {
+      payload = verifyAccessToken(accessToken);
+    } catch {
+      // Expired or invalid cookies still need to be cleared below.
+    }
+  }
+
+  if (payload) {
+    try {
       await prisma.user.updateMany({
         where: { id: payload.userId, tokenVersion: payload.tokenVersion },
         data: { tokenVersion: { increment: 1 } },
       });
-    } catch {
-      // Logout still clears the browser cookie if it is expired or invalid.
+    } catch (error) {
+      // Clear the browser cookies, but report failure so the client does not
+      // claim the server session was revoked when the database was unavailable.
+      res.clearCookie(ACCESS_COOKIE, authCookieOptions());
+      res.clearCookie(REFRESH_COOKIE, authCookieOptions());
+      return next(error);
     }
   }
+
   res.clearCookie(ACCESS_COOKIE, authCookieOptions());
   res.clearCookie(REFRESH_COOKIE, authCookieOptions());
   sendSuccess(res, null, 'Logged out');

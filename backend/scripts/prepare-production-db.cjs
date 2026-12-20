@@ -49,6 +49,36 @@ async function resolveApplied(prisma, name) {
   return migrationApplied(prisma, name);
 }
 
+/**
+ * Retry only the known officials migration failure caused by mixed collations.
+ * Its single INSERT statement failed before writing rows; mark that failed
+ * attempt rolled back so Prisma can apply the corrected BINARY comparisons.
+ */
+async function recoverOfficialsCollationFailure(prisma) {
+  const migrationName = '20261210120000_officials_2026_term';
+  try {
+    const rows = await prisma.$queryRawUnsafe(
+      'SELECT finished_at AS finishedAt, rolled_back_at AS rolledBackAt, logs FROM `_prisma_migrations` WHERE migration_name = ?',
+      migrationName
+    );
+    const failed = rows.find((row) => !row.finishedAt && !row.rolledBackAt);
+    if (!failed) return;
+
+    const logs = String(failed.logs || '');
+    if (!logs.includes('Illegal mix of collations')) {
+      console.error(`Migration ${migrationName} failed for an unexpected reason; manual recovery is required.`);
+      return;
+    }
+
+    console.log(`Recovering the known collation failure for ${migrationName}.`);
+    if (!runPrisma(['migrate', 'resolve', '--rolled-back', migrationName, '--schema', 'prisma/schema.prisma'])) {
+      console.error(`Could not mark ${migrationName} rolled back; pending migrations were not run.`);
+    }
+  } catch (error) {
+    console.error('Could not check for a failed officials migration; pending migrations were not run.', error);
+  }
+}
+
 async function safeExecute(prisma, sql, ignoreCodes) {
   try {
     await prisma.$executeRawUnsafe(sql);
@@ -259,6 +289,8 @@ async function main() {
         return;
       }
     }
+
+    await recoverOfficialsCollationFailure(prisma);
 
     console.log('Applying pending production migrations.');
     if (!runPrisma(['migrate', 'deploy', '--schema', 'prisma/schema.prisma'])) {
