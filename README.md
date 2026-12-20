@@ -1,74 +1,164 @@
 # TAA-App: Teremil Assistance Application
 
-Web application for the Teremil Subdivision assistance system.
+TAA-App is a responsive community portal for Teremil Subdivision residents and Homeowners' Association staff. It supports account registration and verification, announcements, incident reports, dues and payment references, HOA officials, and role-based dashboards.
 
-## Project Structure
+## Technology
 
-```
-taa-app-fullstack/
-├── frontend/
-│   └── src/components/features/ # Feature UI grouped by domain
-├── backend/
-│   ├── src/features/             # Routes, controllers, schemas, services, rules, tests
-│   ├── src/config/               # Environment, Prisma client, uploads
-│   ├── src/middlewares/          # Shared HTTP middleware
-│   └── prisma/                   # Prisma schema, migrations, seed scripts
-└── shared/                       # Roles and types shared by both apps
-```
+- **Frontend:** Next.js 15, React, TypeScript, Tailwind CSS, Axios, Radix UI, Lucide React, and Sonner
+- **Backend:** Node.js, Express, TypeScript, Prisma ORM, and Zod validation
+- **Database:** MySQL-compatible TiDB Cloud in production; MySQL 8 can be used for local development
+- **Authentication:** bcryptjs password hashing, JWT access and refresh tokens, and HttpOnly cookies
+- **Images:** Multer and Sharp process uploads; Vercel Blob stores uploaded announcement and official images
+- **Hosting:** Vercel hosts the frontend and backend. The backend is built and run as a container using `backend/Dockerfile`.
 
-Each backend feature keeps its HTTP routes, controller, and request schema together (for example `src/features/payments`). Shared infrastructure stays in `config`, `middlewares`, and `utils`. Database models are defined in `prisma/schema.prisma`; there is no separate model layer because Prisma Client is the data access layer. Keep payment and authentication rules in their feature modules and add focused tests next to those rules.
+## Requirements
 
-## Tech Stack
+- Git
+- Node.js 20 or newer and npm
+- MySQL 8, or Docker Desktop to run a local MySQL database
+- GitHub access to `https://github.com/venxice/taa-app.git` if the repository is private
 
-**Frontend:** Next.js 15, TypeScript, Tailwind CSS, Axios, Lucide React, Sonner
-**Backend:** Node.js, Express, TypeScript, Prisma ORM, MySQL, JWT, bcryptjs, Zod
+## Run the App Locally
 
-## Roles
-
-| Role | Access |
-|---|---|
-| **resident** | View announcements, report incidents, view own payments, view officials, update own profile |
-| **hoa_officer** | Verify users, manage announcements/incidents/payments/officials |
-| **admin** | Full control: delete records, manage roles, all officer powers |
-
-## Setup
-
-### 1. Database
-
-Create the `taa_v2` database and configure `DATABASE_URL` in `backend/.env`.
-For a new database, apply the checked-in migrations with `npm run db:migrate:deploy`.
-
-For an existing database previously created with `prisma db push`, back it up first, then baseline its current schema and apply the new additive migration:
+### 1. Clone the repository
 
 ```bash
-npx prisma migrate resolve --applied 20261030000000_baseline
-npm run db:migrate:deploy
+git clone https://github.com/venxice/taa-app.git
+cd taa-app
 ```
 
-The baseline command records the existing schema as already applied; it does not recreate tables. The following migration adds session revocation support and preserves historical payment references.
+### 2. Start a local MySQL database
 
-### 2. Backend (port 5001)
+Use an existing local MySQL 8 server and create a database named `taa_v2`, or start one with Docker:
+
+```bash
+docker run --name taa-app-mysql \
+  -e MYSQL_ROOT_PASSWORD=localpass \
+  -e MYSQL_DATABASE=taa_v2 \
+  -p 3306:3306 \
+  -v taa-app-mysql-data:/var/lib/mysql \
+  -d mysql:8
+```
+
+The Docker command is only one way to provide a local database. Docker is not required if MySQL is already installed and running on the computer.
+
+### 3. Configure the backend
+
+Create `backend/.env` from the template:
+
+```bash
+cp backend/.env.example backend/.env
+```
+
+Set the database URL to the local MySQL database:
+
+```env
+PORT=5001
+NODE_ENV=development
+DATABASE_URL="mysql://root:localpass@localhost:3306/taa_v2"
+CLIENT_URL="http://localhost:3000"
+CLIENT_URLS="http://localhost:3000"
+```
+
+Keep the other values from `.env.example`, but replace `JWT_SECRET` and `JWT_REFRESH_SECRET` with two different random secrets. For example, run `openssl rand -base64 32` twice and paste each result into its corresponding variable.
+
+Install backend dependencies, generate the Prisma client, create the schema with the checked-in migrations, seed local sample data, and start the API:
 
 ```bash
 cd backend
-cp .env.example .env        # Set DATABASE_URL and generate unique JWT secrets
 npm install
-npm run db:migrate:deploy   # create/update tables from checked-in migrations
-npx tsx prisma/seed.ts      # seed local demo accounts (refuses production)
-npm run dev                 # http://localhost:5001/api
+npx prisma generate
+npm run db:migrate:deploy
+npm run db:seed
+npm run dev
 ```
 
-### 3. Frontend (port 3000)
+The API runs at `http://localhost:5001`; its health endpoint is `http://localhost:5001/health`.
+
+### 4. Configure and start the frontend
+
+Open a second terminal at the repository root. Create `frontend/.env.local` from the template:
+
+```bash
+cp frontend/.env.example frontend/.env.local
+```
+
+Set the local backend URL:
+
+```env
+BACKEND_URL=http://localhost:5001
+```
+
+Then start Next.js:
 
 ```bash
 cd frontend
 npm install
-npm run dev                 # http://localhost:3000
+npm run dev
 ```
 
-The frontend proxies `/api/*` to `http://localhost:5001/api/*` (see `next.config.ts`).
+Open `http://localhost:3000`. Next.js rewrites frontend `/api/*` requests to the local Express API using `BACKEND_URL`.
 
-### Checks
+### 5. Local sample accounts
+
+`npm run db:seed` creates sample accounts in the database configured by `backend/.env`:
+
+| Username | Password | Role |
+|---|---|---|
+| `admin` | `Admin123!` | Admin |
+| `officer` | `Resident123!` | HOA officer |
+| `resident` | `Resident123!` | Resident |
+
+These credentials are for local development only. The seed script refuses to run when `NODE_ENV=production`. Use `backend/prisma/bootstrap-admin.ts` with a unique password for secure administrator provisioning.
+
+## Project Structure
+
+```text
+frontend/                 Next.js pages, layouts, and UI components
+  src/app/                App Router pages and shared layouts
+  src/components/features Feature screens grouped by domain
+  src/contexts/           Shared client-side authentication state
+  src/lib/                API client and frontend helpers
+  public/                 App logo and public community/official images
+backend/                  Express API
+  src/features/           Routes, controllers, and validation by feature
+  src/middlewares/        Authentication, authorization, validation, and security middleware
+  src/config/             Environment, Prisma, and image-upload setup
+  prisma/                 Database schema, migrations, and local seed scripts
+shared/                   Types and constants shared by frontend and backend
+vercel.json               Vercel frontend/backend services and API rewrites
+```
+
+## Roles and Main Features
+
+- **Residents:** register, view published announcements and officials, report incidents, submit payment references, and view their own records.
+- **HOA officers:** review resident registrations and payment submissions, and use staff dashboard and finance views according to route permissions.
+- **Admins:** manage administrative records and users. Backend routes enforce permissions separately for each action.
+- **Dashboards:** role-specific cards and charts are calculated from API data and rendered in the frontend.
+- **Officials directory:** supports role, term dates, profile images, and vacant positions.
+
+## API Overview
+
+All API routes are under `/api`.
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/auth/register` | Create a pending resident account |
+| `POST /api/auth/login` | Sign in and set session cookies |
+| `POST /api/auth/logout` | Revoke the session and clear cookies |
+| `GET /api/auth/me` | Get the current signed-in user |
+| `/api/users` | Staff user listing, verification, and account management |
+| `/api/residents` | Resident profile information |
+| `/api/announcements` | Announcement listing and management |
+| `/api/incidents` | Incident reporting and status management |
+| `/api/payments` | Dues, payment references, and payment review |
+| `/api/officials` | HOA officials and profile photos |
+| `/api/dashboard` | Role-based dashboard metrics and chart data |
+| `/api/finance` | Staff finance records and collection trend |
+
+## Checks
+
+Run commands from each app directory:
 
 ```bash
 cd backend
@@ -76,46 +166,13 @@ npm run build
 npm test
 
 cd ../frontend
-npm run lint
-npx tsc --noEmit
+npm run build
 ```
 
-> Note: port 5000 is used by macOS AirPlay (ControlCenter), so the API runs on **5001**.
+## Production Deployment
 
-## Seeded Accounts
+The Vercel project contains two services. The frontend service runs Next.js. The backend service uses `backend/Dockerfile` and starts the Express API in a production container. `vercel.json` routes `/api/*` requests to the backend service and other app routes to the frontend service.
 
-| Username | Password | Role |
-|---|---|---|
-| `admin` | `Admin123!` | admin |
-| `officer` | `Resident123!` | hoa_officer |
-| `resident` | `Resident123!` | resident |
+Production secrets and the database connection are configured in Vercel Environment Variables. Production data is stored in TiDB Cloud. Keep those credentials private; use a separate local database for development and never run the local demo seed against production.
 
-These are local demo credentials. The demo seed refuses to run with `NODE_ENV=production`; use `prisma/bootstrap-admin.ts` with a unique password of at least 16 characters when provisioning a real administrator.
-
-## API Overview
-
-| Endpoint | Description |
-|---|---|
-| `POST /api/auth/register` | Register (starts as `pending`) |
-| `POST /api/auth/login` | Login → access token + refresh cookie |
-| `GET  /api/auth/me` | Current user |
-| `GET  /api/users` | List/search users (staff) |
-| `POST /api/users/:id/verify` | Verify / reject / suspend |
-| `GET/PUT /api/residents/me` | Own household profile |
-| `GET/POST/PUT/DELETE /api/announcements` | Announcements CRUD |
-| `GET/POST/PUT/DELETE /api/incidents` | Incident reporting + status updates |
-| `GET/POST/PUT/DELETE /api/payments` | Dues, proof submission, confirmation |
-| `POST /api/payments/:id/confirm` | Confirm/reject payment (staff) |
-| `GET/POST/PUT/DELETE /api/officials` | HOA officials CRUD |
-| `GET  /api/dashboard` | Role-based stats |
-
-## Features
-
-- Account Registration & Login (JWT access + refresh)
-- User Verification workflow (pending → verified/rejected/suspended)
-- Announcements (publish/unpublish, staff-managed)
-- Incident Reporting & Status Tracking
-- Payment Management (create dues, submit proof, confirm/reject)
-- Officials Management (terms, active/inactive)
-- Role-based Access Control (frontend routes + backend `authorize()`)
-- Mobile-responsive Design
+Database changes are stored as Prisma migrations under `backend/prisma/migrations`. The backend production startup script checks the existing schema and applies pending migrations before starting the API.
